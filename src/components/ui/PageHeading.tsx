@@ -6,12 +6,12 @@ export function PageHeading({ title, description, actions }: {
   actions?: ReactNode;
 }) {
   return (
-    <header className="space-y-4 border-b border-slate-200 pb-4">
-      <div>
+    <header className="page-masthead">
+      <div className="min-w-0">
         <h1 className="text-page-title font-normal tracking-tight">{title}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-600">{description}</p>
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">{description}</p>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="page-masthead-actions flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

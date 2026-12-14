@@ -5,7 +5,7 @@ import { getNavItemsForRoles } from '@/config/navigation';
 import { Avatar } from '@/components/ui/Avatar';
 import { ROLE_LABELS, ROLE_SHORT_LABELS } from '@/types';
 import { cn } from '@/lib/utils';
-import { GraduationCap, ChevronDown, Menu, X, LogOut } from 'lucide-react';
+import { ChevronDown, Menu, X, LogOut } from 'lucide-react';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile, memberships, activeSchool, activeRole, activeRoles, setActiveSchoolId, setActiveRole, signOut } = useAuth();
@@ -38,13 +38,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   const sidebar = (
-    <div data-dark-surface className="flex h-full flex-col bg-navy-500 text-white">
+    <div data-dark-surface className="flex h-full flex-col bg-navy-900 text-white">
       {/* Logo */}
-      <div className="flex h-16 items-center gap-3 px-6 border-b border-navy-600">
-        <div className="flex h-9 w-9 items-center justify-center rounded-control bg-primary-500">
-          <GraduationCap className="h-5 w-5 text-white" />
-        </div>
-        <span className="text-lg font-bold font-display">CampusOS</span>
+      <div className="flex min-h-20 items-center gap-3 border-b border-navy-600 px-5">
+        <span aria-hidden="true" className="campus-mark"><span /><span /><span /></span>
+        <span className="font-display text-2xl tracking-tight">CampusOS</span>
         <button onClick={() => setSidebarOpen(false)} aria-label="Close navigation" className="ml-auto lg:hidden text-navy-200 hover:text-white">
           <X className="h-5 w-5" />
         </button>
@@ -127,7 +125,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       cn(
                         'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-primary-200 text-primary-900'
+                          ? 'border-l-2 border-[#f4cf86] bg-navy-500 text-white'
                           : 'text-navy-100 hover:bg-navy-600 hover:text-white',
                       )
                     }
@@ -202,8 +200,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </button>
 
           {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-slate-600">CampusOS</span>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="min-w-0 break-words font-semibold text-navy-500">{activeSchool?.name ?? 'CampusOS'}</span>
             <span aria-hidden="true" className="text-slate-500">/</span>
             <span className="font-medium text-navy-500">{breadcrumb}</span>
           </div>
@@ -226,7 +224,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page content */}
-        <main className="mx-auto min-w-0 max-w-7xl p-workspace">{children}</main>
+        <main className="mx-auto min-w-0 max-w-7xl px-workspace pb-10 pt-5 sm:pt-8">{children}</main>
       </div>
     </div>
   );

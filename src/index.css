@@ -76,7 +76,7 @@
   }
 
   .workspace-table th {
-    @apply border-b border-slate-200 bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700;
+    @apply border-b border-slate-200 bg-primary-50 px-4 py-3 text-xs font-semibold text-primary-700;
   }
 
   .workspace-table td {
@@ -115,5 +115,60 @@
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+}
+
+@layer components {
+  .campus-mark {
+    @apply grid size-9 shrink-0 grid-cols-3 items-end gap-0.5 border border-[#f4cf86] p-2;
+  }
+
+  .campus-mark span {
+    @apply h-3 bg-[#f4cf86];
+  }
+
+  .campus-mark span:nth-child(2) {
+    @apply h-4;
+  }
+
+  .page-masthead {
+    @apply relative grid min-w-0 gap-5 border-b border-slate-300 bg-white px-panel pb-6 pt-7 sm:gap-6 sm:px-8 sm:pb-8 sm:pt-9;
+    border-top: 3px solid theme('colors.navy.900');
+  }
+
+  .page-masthead::before {
+    content: '';
+    @apply absolute -top-[3px] left-0 h-[3px] w-20 bg-[#a47834];
+  }
+
+  @media (min-width: 1280px) {
+    .page-masthead:has(.page-masthead-actions) {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+      align-items: end;
+    }
+
+    .page-masthead-actions {
+      justify-content: flex-end;
+    }
+  }
+
+  .result-summary {
+    @apply grid divide-y divide-slate-200 border-y border-slate-300 bg-white sm:grid-cols-[1fr_1fr_1.5fr] sm:divide-x sm:divide-y-0;
+  }
+
+  .result-summary > div {
+    @apply min-w-0 px-panel py-3;
+  }
+
+  .result-summary dt {
+    @apply text-xs font-semibold text-slate-600;
+  }
+
+  .result-summary dd {
+    @apply mt-1 font-display text-3xl tabular-nums text-navy-500;
+  }
+
+  .result-summary .result-distribution {
+    @apply font-sans text-sm font-medium;
   }
 }

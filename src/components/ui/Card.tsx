@@ -9,7 +9,7 @@ export function Card({ className, noPadding, ...props }: CardProps) {
   return (
     <div
       className={cn(
-        'min-w-0 rounded-panel bg-white border border-slate-200 shadow-card',
+        'min-w-0 rounded-panel bg-white border border-slate-200',
         !noPadding && 'p-panel',
         className,
       )}
@@ -26,9 +26,9 @@ interface CardHeaderProps extends HTMLAttributes<HTMLDivElement> {
 
 export function CardHeader({ title, description, action, className }: CardHeaderProps) {
   return (
-    <div className={cn('flex items-start justify-between gap-3 mb-4', className)}>
+    <div className={cn('flex flex-wrap items-start justify-between gap-3 mb-4 border-b border-slate-200 pb-3', className)}>
       <div>
-        <h2 className="font-sans text-base font-semibold">{title}</h2>
+        <h2 className="text-xl font-normal">{title}</h2>
         {description && <p className="text-sm text-slate-500 mt-0.5">{description}</p>}
       </div>
       {action}

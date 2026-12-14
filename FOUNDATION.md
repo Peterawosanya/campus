@@ -44,6 +44,14 @@ Deliver one feature branch and draft PR against verified `staging` per checkpoin
 
 ### Checkpoint 0.2 handoff
 
+**Design revision.** CampusOS now uses a school-first header, an ink sidebar with a custom CampusOS mark, cobalt actions, and brass rules on the active destination and page masthead. At wide widths the masthead pairs the title with its controls and classes places sessions and grade levels side by side. Results puts its three measures on a single ruled strip. Tables, section headings, and controls share the same type hierarchy and flat surfaces. Reuse these patterns when applying the foundation to 0.3.
+
+**Revision evidence.** Compare [classes before the revision](docs/visual-foundation/0.2-after-classes-1440.png) with [classes after the revision](docs/visual-foundation/0.2-rework-classes-1440.png). Additional captures show [results on desktop](docs/visual-foundation/0.2-rework-results-1440.png), [assessments on a phone](docs/visual-foundation/0.2-rework-assessments-375.png), and [a report card on a phone](docs/visual-foundation/0.2-rework-report-cards-375.png). Captures use the fictional local review fixture.
+
+**Revision checks.** Typecheck and lint passed with the same three lint warnings. The production build passed with Vite's runner config loader because the default loader could not read an ancestor directory in this environment. The bundle size advisory remains. Classes, assessments, results, and report cards fit at 375, 768, and 1440px. The fixture passed keyboard scrolling, dialog focus return, field labels and associated validation, save feedback, and correction error checks. Axe-core reported zero violations and marked three report-card labels for manual contrast review because they were overlapped. The configured ink label color on the white form surface measures 13.15:1. Cobalt on white measures 7.20:1, table heading text on its tint 9.42:1, brass on the sidebar 11.67:1, and the control border on white 3.99:1. Review used fictional data and does not cover live sign-in or persistence.
+
+#### Original checkpoint evidence
+
 **Outcome.** The workspace now uses warm neutral surfaces, deep ink text, and evergreen actions, with serif page headings and sans-serif working text. Compact spacing, quiet borders, restrained shadows, and visible focus keep tables and forms practical for school staff. Status colors remain separate from the brand palette.
 
 **Shared foundation.** `tailwind.config.js` defines color, type, spacing, radius, shadow, and focus tokens; `src/index.css` applies shared control, table, checkbox, and focus rules. Shared `Button`, `Input`/`Select`/`Textarea`, `Badge`, `Card`, `DataTable`, `EmptyState`, `Modal`, and `Toast` components have consistent states. `PageHeading` and `TableScroll` provide reusable page hierarchy and keyboard-accessible wide-table scrolling. The layout and the classes, assessments, results, report-card, and sign-in screens use the foundation.
