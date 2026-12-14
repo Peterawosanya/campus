@@ -29,10 +29,10 @@ Use clearly labeled fictional demonstrations with school admin, teacher, and app
 | 0.1 Plan | Documented, awaiting review | Verify checkout, base, scripts, and backend scaffold. Review the documentation diff for sensitive data. |
 | 0.2 Visual foundation | Complete (2026-12-14) | Shared tokens and controls applied to classes, assessments, results, and report cards. Responsive, keyboard, validation, accessibility, and contrast evidence is recorded in the [0.2 handoff](#checkpoint-02-handoff). |
 | 0.3 Navigation | Complete (2026-12-14) | Added a dedicated Results & reports group and an accessible mobile navigation dialog. Link, direct-route, active-state, keyboard, and viewport evidence is recorded in the [0.3 handoff](#checkpoint-03-handoff). |
-| 0.4 Class import | Pending | Select a CSV, preview records, and resolve errors. Exercise valid, empty, missing-column, and malformed files. Check feedback and phone usability. |
-| 0.5 Marks entry | Pending | Select class and term, enter and review marks, and confirm submission. Check limits, invalid input, progress, keyboard entry, and phone usability. |
-| 0.6 Approval | Pending | Review a submission, confirm approval, show the locked state, and capture a correction reason. Check transitions and accessible feedback. |
-| 0.7 Printable report | Pending | Show school, pupil, term, subject, mark, and grade details for two fictional school configurations. Inspect mobile, desktop, and browser print/PDF for pagination and hidden workspace navigation. |
+| 0.4 Class import | Complete in demo | Select a CSV, preview records, and resolve errors. Exercise valid, empty, missing-column, and malformed files. Check feedback and phone usability. |
+| 0.5 Marks entry | Complete in demo | Select class and term, enter and review marks, and confirm submission. Check limits, invalid input, progress, keyboard entry, and phone usability. |
+| 0.6 Approval | Complete in demo | Review a submission, confirm approval, show the locked state, and capture a correction reason. Check transitions and accessible feedback. |
+| 0.7 Printable report | Complete in demo | Show school, pupil, term, subject, mark, and grade details for two fictional school configurations. Inspect mobile, desktop, and browser print/PDF for pagination and hidden workspace navigation. |
 | 0.8 Local API | Scaffold present, verification pending | Verify startup, health, configuration validation, frontend compatibility, and API checks. |
 | 0.9 PostgreSQL | Scaffold present, verification pending | Check readiness with the database available and unavailable. Check that credentials stay out of logs and tracked files. |
 | 0.10 Drizzle migrations | Ported SQL present, verification pending | Apply to an empty disposable database, rerun safely, then recreate the schema from scratch. |
@@ -75,3 +75,16 @@ Contrast was checked with the WCAG relative-luminance ratio formula using the co
 **Checks.** Typecheck, lint, and production build pass; lint retains only the three warnings listed in the 0.2 handoff, and the build retains the >500 kB chunk advisory. The review fixture checked classes, assessments, results, and report cards at 375px, 768px, and 1440px with no overflow. It verified that Results and Report Cards navigate to their existing paths, direct routes load, only the matching link has `aria-current="page"`, the menu remains in the Tab sequence, Escape and backdrop dismissal return focus, and the mobile navigation axe-core scan reports zero violations.
 
 **Limitations.** The same live Supabase DNS limitation recorded in 0.2 applies; route and menu checks used fictional local data and do not claim live authentication or persistence verification.
+
+### Checkpoints 0.4–0.7 handoff
+
+Open `/demo/academic-workflow` or use **Try the fictional academic workflow** on the sign-in page. The demo loads independently of the authenticated workspace. Both sample schools use fictional data and keep their class, terms, and approved reports in page memory. Reloading or leaving the page clears the session.
+
+1. **0.4 Class import.** Choose a CSV or load the built-in sample. Preview the pupil records and fix any row errors before import. This demo accepts one class per school and up to 100 pupils per class.
+2. **0.5 Marks entry.** Switch to Teacher, choose a term, and enter each pupil's marks. Review and confirm submission when all marks are valid.
+3. **0.6 Approval and corrections.** Switch to Academic approver and approve the submitted marks. The approved version locks. A correction requires a reason and goes back through teacher submission and reapproval. Earlier approved versions remain available.
+4. **0.7 Report card.** Preview an approved version, choose a pupil, and print or save as PDF through the browser. Sample schools have separate academic years, term labels, subjects, and grading bands. Grades are provisional.
+
+Typecheck, lint, and the production build passed. Lint retained the three existing warnings. Browser checks covered invalid, empty, duplicate, and quoted CSV data, keyboard score entry, validation, approval and locking, term and school isolation, correction and report history, and reload reset. The 375px and 1440px views checked for overflow, the desktop report passed the axe WCAG A/AA scan, and Chromium produced a single A4 page per school with the controls hidden.
+
+This handoff covers interface behavior with fictional data. The Fastify and PostgreSQL checkpoints still need to supply durable imports, authorization, server grading, and auditable approval and corrections before a pilot with school records.

@@ -110,6 +110,10 @@ export function LoginPage() {
             </Button>
           </form>
 
+          <p className="mt-5 text-center text-sm">
+            <a href="/demo/academic-workflow" className="font-semibold text-primary-700 underline">Try the fictional academic workflow</a>
+          </p>
+
           <div className="mt-6 rounded-lg border border-primary-100 bg-primary-50 p-4">
             <p className="text-xs font-semibold text-primary-700 uppercase tracking-wide">Cedarfield Academy (fictional demo)</p>
             <p className="mt-1 text-xs text-primary-800">Password for all demo accounts: <span className="font-medium">cedarfield2026</span></p>

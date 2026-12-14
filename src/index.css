@@ -172,3 +172,30 @@
     @apply font-sans text-sm font-medium;
   }
 }
+
+@media print {
+  body:has(.demo-report) {
+    background: white;
+    color: black;
+  }
+
+  .demo-shell:has(.demo-report) {
+    min-height: 0;
+    max-width: none;
+    padding: 0;
+  }
+
+  .demo-report {
+    margin: 0 !important;
+    padding: 0;
+    border: 0;
+  }
+
+  .demo-screen-only {
+    display: none !important;
+  }
+
+  .demo-report tr {
+    break-inside: avoid;
+  }
+}
