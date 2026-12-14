@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { PageHeading } from '@/components/ui/PageHeading';
+import { TableScroll } from '@/components/ui/TableScroll';
 import { FileCheck2, Plus, Send, Settings2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -36,6 +38,7 @@ export function AssessmentsPage() {
   const [scoreStatuses, setScoreStatuses] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [scoreError, setScoreError] = useState<{ assessmentId: string; studentId: string; message: string } | null>(null);
 
   const load = useCallback(async () => {
     if (!activeSchool) return;
@@ -153,10 +156,17 @@ export function AssessmentsPage() {
       const raw = scores[student.id] ?? '';
       return raw.trim() !== '' && (!Number.isFinite(Number(raw)) || Number(raw) < 0 || Number(raw) > Number(activeAssessment.max_score));
     });
-    if (invalid) { toast(`Check ${invalid.first_name} ${invalid.last_name}: enter a score from 0 to ${activeAssessment.max_score}.`, 'error'); return; }
-    if (submit && roster.some((student) => !scores[student.id]?.trim())) {
+    if (invalid) {
+      setScoreError({ assessmentId: activeAssessment.id, studentId: invalid.id, message: `Enter a score from 0 to ${activeAssessment.max_score}.` });
+      toast(`Check the score for ${invalid.first_name} ${invalid.last_name}.`, 'error');
+      return;
+    }
+    const missing = submit ? roster.find((student) => !scores[student.id]?.trim()) : undefined;
+    if (missing) {
+      setScoreError({ assessmentId: activeAssessment.id, studentId: missing.id, message: 'Enter a score before submitting.' });
       toast('Enter a score for every enrolled student before submitting. Missing scores are not counted as zero.', 'error'); return;
     }
+    setScoreError(null);
     setSaving(true);
     const { error } = await supabase.rpc('save_assessment_scores', {
       p_assessment_id: activeAssessment.id,
@@ -181,8 +191,8 @@ export function AssessmentsPage() {
   if (!activeSchool) return <EmptyState icon={<FileCheck2 className="h-7 w-7" />} title="No school selected" description="Select a school to manage assessments." />;
 
   return (
-    <div className="space-y-6">
-      <div><h1 className="text-2xl font-bold font-display text-navy-500">Assessments</h1><p className="mt-1 text-sm text-slate-500">Configure assessment components and enter scores for assigned classes.</p></div>
+    <div className="space-y-section">
+      <PageHeading title="Assessments" description="Configure assessment components and enter scores for assigned classes." />
       {canManage && <Card>
         <CardHeader title="Academic setup" description="Create terms and assessment categories before configuring assessments." />
         <div className="grid gap-6 lg:grid-cols-2">
@@ -222,7 +232,7 @@ export function AssessmentsPage() {
       {activeAssessment && <Card noPadding>
         <div className="p-5"><CardHeader title={`${activeAssessment.name} score entry`} description={`Maximum ${activeAssessment.max_score} · Weight ${activeAssessment.weighting}%`} action={<Badge variant={activeAssessment.status === 'open' ? 'success' : 'navy'}>{activeAssessment.status}</Badge>} /></div>
         {loading ? <div className="p-6"><LoadingSpinner /></div> : roster.length ? <>
-          <div className="overflow-x-auto"><table className="w-full min-w-[600px]"><thead className="bg-slate-50 text-left text-xs uppercase text-slate-500"><tr><th className="px-4 py-3">Student</th><th className="px-4 py-3">ID</th><th className="px-4 py-3">Score / {activeAssessment.max_score}</th><th className="px-4 py-3">Workflow</th></tr></thead><tbody className="divide-y divide-slate-100">{roster.map((student) => <tr key={student.id}><td className="px-4 py-3 font-medium text-navy-500">{student.first_name} {student.last_name}</td><td className="px-4 py-3 text-sm text-slate-500">{student.student_id}</td><td className="px-4 py-3"><Input type="number" min="0" max={activeAssessment.max_score} step="0.01" aria-label={`Score for ${student.first_name} ${student.last_name}`} value={scores[student.id] ?? ''} disabled={scoreStatuses[student.id] === 'approved' && !canManage} onChange={(event) => setScores((current) => ({ ...current, [student.id]: event.target.value }))} placeholder="Not entered" /></td><td className="px-4 py-3"><Badge variant={scoreStatuses[student.id] === 'approved' ? 'success' : scoreStatuses[student.id] === 'submitted' ? 'warning' : 'navy'}>{scoreStatuses[student.id] ?? 'draft'}</Badge></td></tr>)}</tbody></table></div>
+          <TableScroll label="Assessment scores"><table className="workspace-table min-w-[600px]"><thead><tr><th scope="col">Student</th><th scope="col">ID</th><th scope="col">Score / {activeAssessment.max_score}</th><th scope="col">Workflow</th></tr></thead><tbody className="divide-y divide-slate-100">{roster.map((student) => <tr key={student.id}><td className="font-medium text-navy-500">{student.first_name} {student.last_name}</td><td className="text-slate-600">{student.student_id}</td><td><Input type="number" min="0" max={activeAssessment.max_score} step="0.01" aria-label={`Score for ${student.first_name} ${student.last_name}`} value={scores[student.id] ?? ''} disabled={scoreStatuses[student.id] === 'approved' && !canManage} error={scoreError?.assessmentId === activeAssessment.id && scoreError.studentId === student.id ? scoreError.message : undefined} onChange={(event) => { setScores((current) => ({ ...current, [student.id]: event.target.value })); if (scoreError?.studentId === student.id) setScoreError(null); }} placeholder="Not entered" /></td><td><Badge variant={scoreStatuses[student.id] === 'approved' ? 'success' : scoreStatuses[student.id] === 'submitted' ? 'warning' : 'navy'}>{scoreStatuses[student.id] ?? 'draft'}</Badge></td></tr>)}</tbody></table></TableScroll>
           <div className="flex flex-wrap gap-2 border-t border-slate-100 p-4">
             <Button variant="outline" onClick={() => void saveScores(false)} loading={saving}><Settings2 className="h-4 w-4" /> Save draft</Button>
             <Button onClick={() => void saveScores(true)} loading={saving}><Send className="h-4 w-4" /> Submit scores</Button>

@@ -13,17 +13,17 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 const variants: Record<Variant, string> = {
   primary: 'bg-primary-500 text-white hover:bg-primary-600 active:bg-primary-700 shadow-sm',
   secondary: 'bg-navy-500 text-white hover:bg-navy-600 active:bg-navy-700 shadow-sm',
-  outline: 'border border-slate-300 bg-white text-navy-500 hover:bg-slate-50 hover:border-slate-400',
+  outline: 'border border-control-border bg-white text-navy-500 hover:bg-slate-50',
   ghost: 'text-navy-500 hover:bg-slate-100',
-  danger: 'bg-error-400 text-white hover:bg-error-500 active:bg-error-600 shadow-sm',
-  success: 'bg-success-500 text-white hover:bg-success-600 active:bg-success-700 shadow-sm',
+  danger: 'bg-error-600 text-white hover:bg-error-700 active:bg-error-800 shadow-sm',
+  success: 'bg-success-700 text-white hover:bg-success-800 active:bg-success-900 shadow-sm',
 };
 
 const sizes: Record<Size, string> = {
-  sm: 'h-8 px-3 text-sm gap-1.5',
-  md: 'h-10 px-4 text-sm gap-2',
-  lg: 'h-12 px-6 text-base gap-2',
-  icon: 'h-9 w-9',
+  sm: 'min-h-9 px-3 text-sm gap-1.5',
+  md: 'min-h-10 px-4 text-sm gap-2',
+  lg: 'min-h-12 px-6 text-base gap-2',
+  icon: 'size-10 shrink-0',
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -32,16 +32,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         className={cn(
-          'inline-flex items-center justify-center rounded-lg font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+          'inline-flex items-center justify-center rounded-control py-1.5 font-semibold transition-colors disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-600 disabled:shadow-none',
           variants[variant],
           sizes[size],
           className,
         )}
-        disabled={disabled || loading}
         {...props}
+        disabled={disabled || loading}
+        aria-busy={loading || undefined}
       >
         {loading && (
-          <svg className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+          <svg aria-hidden="true" className="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
           </svg>

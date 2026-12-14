@@ -5,7 +5,7 @@ import { getNavItemsForRoles } from '@/config/navigation';
 import { Avatar } from '@/components/ui/Avatar';
 import { ROLE_LABELS, ROLE_SHORT_LABELS } from '@/types';
 import { cn } from '@/lib/utils';
-import { GraduationCap, ChevronDown, Menu, X, LogOut, Search, Bell } from 'lucide-react';
+import { GraduationCap, ChevronDown, Menu, X, LogOut } from 'lucide-react';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile, memberships, activeSchool, activeRole, activeRoles, setActiveSchoolId, setActiveRole, signOut } = useAuth();
@@ -38,14 +38,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-navy-500 text-white">
+    <div data-dark-surface className="flex h-full flex-col bg-navy-500 text-white">
       {/* Logo */}
       <div className="flex h-16 items-center gap-3 px-6 border-b border-navy-600">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-500">
+        <div className="flex h-9 w-9 items-center justify-center rounded-control bg-primary-500">
           <GraduationCap className="h-5 w-5 text-white" />
         </div>
         <span className="text-lg font-bold font-display">CampusOS</span>
-        <button onClick={() => setSidebarOpen(false)} className="ml-auto lg:hidden text-navy-200 hover:text-white">
+        <button onClick={() => setSidebarOpen(false)} aria-label="Close navigation" className="ml-auto lg:hidden text-navy-200 hover:text-white">
           <X className="h-5 w-5" />
         </button>
       </div>
@@ -96,9 +96,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="px-3 py-2 border-b border-navy-600">
           <p className="px-3 mb-1.5 text-2xs font-semibold uppercase tracking-wider text-navy-300">Acting as</p>
           <select
+            aria-label="Acting role"
             value={activeRole ?? ''}
             onChange={(e) => setActiveRole(e.target.value as typeof activeRoles[number])}
-            className="w-full rounded-lg bg-navy-600 border border-navy-500 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary-400"
+            className="w-full rounded-lg bg-navy-600 border border-navy-500 px-3 py-2 text-sm text-white "
           >
             {activeRoles.map((role) => (
               <option key={role} value={role}>
@@ -110,7 +111,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 py-4 space-y-6">
+      <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 py-4 space-y-4">
         {navSections.map((section) => (
           <div key={section.label}>
             <p className="px-3 mb-2 text-2xs font-semibold uppercase tracking-wider text-navy-300">{section.label}</p>
@@ -126,7 +127,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       cn(
                         'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-primary-500 text-white'
+                          ? 'bg-primary-200 text-primary-900'
                           : 'text-navy-100 hover:bg-navy-600 hover:text-white',
                       )
                     }
@@ -134,7 +135,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     <Icon className="h-4 w-4 flex-shrink-0" />
                     <span className="flex-1">{item.label}</span>
                     {item.badge && (
-                      <span className="rounded-full bg-success-500 px-1.5 py-0.5 text-2xs font-semibold text-white">
+                      <span className="rounded-full bg-success-100 px-1.5 py-0.5 text-2xs font-semibold text-success-900">
                         {item.badge}
                       </span>
                     )}
@@ -193,42 +194,26 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main content */}
-      <div className="lg:pl-64">
+      <div className="min-w-0 lg:pl-64">
         {/* Top nav */}
-        <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 flex items-center px-4 lg:px-8 gap-4">
-          <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-navy-500 hover:bg-slate-100 p-2 rounded-lg">
+        <header className="sticky top-0 z-30 min-h-14 bg-white border-b border-slate-200 flex items-center px-workspace gap-3">
+          <button onClick={() => setSidebarOpen(true)} aria-label="Open navigation" className="lg:hidden text-navy-500 hover:bg-slate-100 p-2 rounded-lg">
             <Menu className="h-5 w-5" />
           </button>
 
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-sm">
-            <span className="text-slate-400">CampusOS</span>
-            <span className="text-slate-300">/</span>
+            <span className="text-slate-600">CampusOS</span>
+            <span aria-hidden="true" className="text-slate-500">/</span>
             <span className="font-medium text-navy-500">{breadcrumb}</span>
           </div>
-
-          {/* Search (decorative for now) */}
-          <div className="ml-auto hidden md:flex items-center w-64 h-9 rounded-lg bg-slate-100 px-3 gap-2">
-            <Search className="h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search..."
-              className="flex-1 bg-transparent text-sm text-navy-500 placeholder:text-slate-400 focus:outline-none"
-            />
-          </div>
-
-          {/* Notifications */}
-          <button className="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors">
-            <Bell className="h-5 w-5" />
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-error-400 ring-2 ring-white" />
-          </button>
 
           {/* Avatar */}
           <button
             onClick={handleSignOut}
-            className="flex items-center gap-2 p-1 pr-2 rounded-lg hover:bg-slate-100 transition-colors"
-            title="Click to sign out"
+            className="ml-auto flex items-center gap-2 p-1 pr-2 rounded-lg hover:bg-slate-100 transition-colors"
           >
+            <span className="sr-only">Sign out</span>
             <Avatar
               firstName={profile?.first_name ?? 'U'}
               lastName={profile?.last_name ?? ''}
@@ -241,7 +226,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page content */}
-        <main className="p-4 lg:p-8 max-w-7xl mx-auto">{children}</main>
+        <main className="mx-auto min-w-0 max-w-7xl p-workspace">{children}</main>
       </div>
     </div>
   );

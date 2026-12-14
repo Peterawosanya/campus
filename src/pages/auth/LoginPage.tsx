@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { Input, Button } from '@/components/ui';
-import { GraduationCap, Loader2 } from 'lucide-react';
+import { GraduationCap } from 'lucide-react';
 
 export function LoginPage() {
   const { signIn } = useAuth();
@@ -41,7 +41,7 @@ export function LoginPage() {
           </div>
 
           <div className="max-w-md">
-            <h1 className="text-4xl font-bold font-display leading-tight text-balance">
+            <h1 className="text-4xl font-bold font-display leading-tight text-balance text-white">
               One school. One connected platform.
             </h1>
             <p className="mt-4 text-lg text-navy-100 leading-relaxed">
@@ -105,8 +105,8 @@ export function LoginPage() {
               autoComplete="current-password"
             />
 
-            <Button type="submit" className="w-full" size="lg" disabled={loading}>
-              {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Sign in'}
+            <Button type="submit" className="w-full" size="lg" loading={loading}>
+              Sign in
             </Button>
           </form>
 
