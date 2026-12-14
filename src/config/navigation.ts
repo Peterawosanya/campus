@@ -113,6 +113,11 @@ export const navSections: NavSection[] = [
         icon: FileText,
         roles: ['platform_admin', 'school_owner', 'school_admin', 'academic_admin', 'teacher'],
       },
+    ],
+  },
+  {
+    label: 'Results & reports',
+    items: [
       {
         label: 'Results',
         path: '/results',

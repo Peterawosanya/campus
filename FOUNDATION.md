@@ -28,7 +28,7 @@ Use clearly labeled fictional demonstrations with school admin, teacher, and app
 | --- | --- | --- |
 | 0.1 Plan | Documented, awaiting review | Verify checkout, base, scripts, and backend scaffold. Review the documentation diff for sensitive data. |
 | 0.2 Visual foundation | Complete (2026-12-14) | Shared tokens and controls applied to classes, assessments, results, and report cards. Responsive, keyboard, validation, accessibility, and contrast evidence is recorded in the [0.2 handoff](#checkpoint-02-handoff). |
-| 0.3 Navigation | Pending | Make results easy to reach. Check links, direct routes, active state, mobile menu, keyboard use, and overflow. |
+| 0.3 Navigation | Complete (2026-12-14) | Added a dedicated Results & reports group and an accessible mobile navigation dialog. Link, direct-route, active-state, keyboard, and viewport evidence is recorded in the [0.3 handoff](#checkpoint-03-handoff). |
 | 0.4 Class import | Pending | Select a CSV, preview records, and resolve errors. Exercise valid, empty, missing-column, and malformed files. Check feedback and phone usability. |
 | 0.5 Marks entry | Pending | Select class and term, enter and review marks, and confirm submission. Check limits, invalid input, progress, keyboard entry, and phone usability. |
 | 0.6 Approval | Pending | Review a submission, confirm approval, show the locked state, and capture a correction reason. Check transitions and accessible feedback. |
@@ -65,3 +65,13 @@ Contrast was checked with the WCAG relative-luminance ratio formula using the co
 **Limitations.** Real sign-in could not reach the configured Supabase host (`ERR_NAME_NOT_RESOLVED`), so screenshots and interaction checks use only the fictional local fixture; they do not verify persistence or live integrations. The real authenticated workspace was not available for a live-user check. The fixture’s results are sample grades, not live pupil data.
 
 **Rules for 0.3.** Reuse the Tailwind tokens and shared controls; keep evergreen for actions and keep workflow status colors distinct. Preserve heading/body typography and compact spacing. Use labelled controls, visible `:focus-visible` states, exact active routes, and `TableScroll` with an accessible label for wide tables. Keep mobile navigation keyboard-operable and ensure each route remains reachable directly.
+
+### Checkpoint 0.3 handoff
+
+**Outcome.** Results and Report Cards now have a dedicated “Results & reports” navigation group immediately after Academics. The existing links, paths, role permissions, and page behavior are unchanged. The mobile menu uses a native modal dialog with labelled open/close controls, visible expanded state, initial focus, a focus boundary, Escape/backdrop dismissal, and focus return.
+
+**Visual evidence.** The 0.2 results screen is the before state: [1440px](docs/results-navigation/0.3-before-results-1440.png) and [375px](docs/results-navigation/0.3-before-results-375.png). The 0.3 result screen: [1440px](docs/results-navigation/0.3-after-results-1440.png) and [375px](docs/results-navigation/0.3-after-results-375.png). The open mobile navigation at 375px is captured [here](docs/results-navigation/0.3-mobile-navigation-375.png). All fixture data remains clearly labelled fictional.
+
+**Checks.** Typecheck, lint, and production build pass; lint retains only the three warnings listed in the 0.2 handoff, and the build retains the >500 kB chunk advisory. The review fixture checked classes, assessments, results, and report cards at 375px, 768px, and 1440px with no overflow. It verified that Results and Report Cards navigate to their existing paths, direct routes load, only the matching link has `aria-current="page"`, the menu remains in the Tab sequence, Escape and backdrop dismissal return focus, and the mobile navigation axe-core scan reports zero violations.
+
+**Limitations.** The same live Supabase DNS limitation recorded in 0.2 applies; route and menu checks used fictional local data and do not claim live authentication or persistence verification.
