@@ -2,6 +2,14 @@
 
 CampusOS starts with a private school workspace that serves one school independently. The first complete workflow is class CSV import → marks entry → submission → approval → report card printing → versioned correction. The initial roles are school admin, teacher, and academic approver. The opt-in public area for school profiles, activities, competitions, and guest event registration requires explicit approval.
 
+## Product and hosting decisions
+
+CampusOS is a live school management product. The fictional 0.4–0.7 workflow is a temporary frontend placeholder for validating the experience while the real app is built. Keep it isolated from school accounts and records. Remove it from the product entry points once the real workflow is connected and verified on staging. Completion of a frontend checkpoint establishes interface behavior only.
+
+Node.js with Fastify, PostgreSQL, and Drizzle is the target backend. Supabase is being retired, including frontend authentication and data calls, SDK and environment configuration, and obsolete schema files. Preserve schema requirements as migration inputs until their Node.js and PostgreSQL replacements are verified. Each replacement must pass staging checks before removing its predecessor.
+
+ChatGPT Sites is a hosting candidate for the React frontend. Evaluate deployment with the existing React build and verify API connectivity, sessions, and school access boundaries with the separately hosted Fastify service before selecting it for production. Keep the full product in the CampusOS repository.
+
 ## Current app
 
 - The React, TypeScript, and Vite frontend uses React Router, Tailwind, and shared layout and UI components. The signed-in workspace exposes classes, assessments, results, and report cards. The assessment and results screens call Supabase directly. Treat those integrations and the SQL under `supabase/migrations/` as references until their workflows are verified.
