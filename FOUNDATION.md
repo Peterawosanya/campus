@@ -13,7 +13,7 @@ ChatGPT Sites is a hosting candidate for the React frontend. Evaluate deployment
 ## Current app
 
 - The React, TypeScript, and Vite frontend uses React Router, Tailwind, and shared layout and UI components. The signed-in workspace exposes classes, assessments, results, and report cards. The assessment and results screens call Supabase directly. Treat those integrations and the SQL under `supabase/migrations/` as references until their workflows are verified.
-- The verified PR base, `staging` in `Peterawosanya/campus`, contains a Fastify scaffold under `server/` with `pg`, Drizzle ORM and Kit, and PostgreSQL 16 via Docker Compose. Its `/api/health` queries PostgreSQL. The scaffold includes a placeholder Drizzle schema and ported SQL with a custom runner. API startup, database failure behavior, and migrations are pending verification in 0.8–0.10.
+- This branch runs the Fastify API in `server/` with PostgreSQL 16 and Drizzle. The backend exposes liveness and database readiness, and Vite proxies local `/api` requests. The CI workflow checks frontend and server builds and the migration baseline.
 - Frontend commands are `npm run dev`, `npm run typecheck`, `npm run lint`, and `npm run build`. The server package provides `dev`, `typecheck`, `build`, `start`, and `db:migrate`.
 
 ## Target architecture and migration order
@@ -41,10 +41,10 @@ Use clearly labeled fictional demonstrations with school admin, teacher, and app
 | 0.5 Marks entry | Complete in demo | Select class and term, enter and review marks, and confirm submission. Check limits, invalid input, progress, keyboard entry, and phone usability. |
 | 0.6 Approval | Complete in demo | Review a submission, confirm approval, show the locked state, and capture a correction reason. Check transitions and accessible feedback. |
 | 0.7 Printable report | Complete in demo | Show school, pupil, term, subject, mark, and grade details for two fictional school configurations. Inspect mobile, desktop, and browser print/PDF for pagination and hidden workspace navigation. |
-| 0.8 Local API | Scaffold present, verification pending | Verify startup, health, configuration validation, frontend compatibility, and API checks. |
-| 0.9 PostgreSQL | Scaffold present, verification pending | Check readiness with the database available and unavailable. Check that credentials stay out of logs and tracked files. |
-| 0.10 Drizzle migrations | Ported SQL present, verification pending | Apply to an empty disposable database, rerun safely, then recreate the schema from scratch. |
-| 0.11 CI | Pending | Verify clean installs, frontend checks and build, API checks, and migrations against temporary PostgreSQL on PRs. |
+| 0.8 Local API | Implemented | Validate configuration, expose liveness and readiness, and proxy local frontend requests through Vite. |
+| 0.9 PostgreSQL | Implemented | Bound connection and query waits. Verify the API stays live and reports database readiness separately. |
+| 0.10 Drizzle migrations | Implemented | Version the existing SQL in the Drizzle journal and verify fresh builds and safe reruns. |
+| 0.11 CI | Configured, hosted run pending | Check clean frontend and API installs, build, and apply migrations twice on each disposable PostgreSQL 16 service. |
 
 After connecting the workflow, rehearse it on staging with fictional data, verify backup restoration, and set up basic uptime and error alerts. Stop before using real pupil records or deploying to production. The owner decides pilot readiness. Fees, parent portals, chat, and AI are deferred.
 
@@ -96,3 +96,11 @@ Open `/demo/academic-workflow` or use **Try the fictional academic workflow** on
 Typecheck, lint, and the production build passed. Lint retained the three existing warnings. Browser checks covered invalid, empty, duplicate, and quoted CSV data, keyboard score entry, validation, approval and locking, term and school isolation, correction and report history, and reload reset. The 375px and 1440px views checked for overflow, the desktop report passed the axe WCAG A/AA scan, and Chromium produced a single A4 page per school with the controls hidden.
 
 This handoff covers interface behavior with fictional data. The Fastify and PostgreSQL checkpoints still need to supply durable imports, authorization, server grading, and auditable approval and corrections before a pilot with school records.
+
+### Checkpoints 0.8–0.11 handoff
+
+See [the backend guide](server/README.md) for commands and an explanation of Fastify, PostgreSQL, Drizzle and CI. The SQL baseline now uses a Drizzle journal. The runner serializes migrations and refuses to replay the baseline over the old migration ledger. The first SQL migration required a repair to the identity function and duplicate role block.
+
+Local checks passed on two separate empty PostgreSQL 16.16 databases. Each applied all five SQL versions and reran without duplicate ledger entries. The API passed readiness, outage, and transaction identity checks. The Vite proxy forwarded both health endpoints. Clean installs, frontend typecheck and lint, and frontend and backend builds passed locally. Lint retained three existing warnings. GitHub-hosted CI has yet to run.
+
+The next product milestone is school sign-in and persistent class import through the Node API. Before any tenant data flows through the API, verify authorization, the restricted database role, and isolation between schools and classes.

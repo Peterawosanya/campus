@@ -8,9 +8,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
-    "db:migrate": "tsx src/db/migrate.ts",
-    "db:generate": "drizzle-kit generate",
-    "db:studio": "drizzle-kit studio"
+    "db:migrate": "npm run build && node dist/db/migrate.js",
+    "db:studio": "drizzle-kit studio",
+    "test": "npm run build && node --test test/backend.test.mjs"
   },
   "dependencies": {
     "dotenv": "^18.0.10",
