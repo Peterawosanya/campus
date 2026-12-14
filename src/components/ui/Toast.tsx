@@ -49,20 +49,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ toast }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm">
+      <div className="fixed bottom-4 left-4 right-4 z-[100] ml-auto flex max-w-sm flex-col gap-2">
         {toasts.map((t) => {
           const Icon = icons[t.type];
           return (
             <div
               key={t.id}
               className={cn(
-                'flex items-start gap-3 rounded-lg border px-4 py-3 shadow-card-hover animate-slide-in',
+                'flex items-start gap-3 rounded-panel border px-4 py-3 shadow-card-hover animate-slide-in',
                 styles[t.type],
               )}
             >
-              <Icon className="h-5 w-5 flex-shrink-0 mt-0.5" />
-              <p className="text-sm flex-1 text-navy-500">{t.message}</p>
-              <button onClick={() => remove(t.id)} className="text-slate-400 hover:text-navy-500">
+              <Icon aria-hidden="true" className="h-5 w-5 flex-shrink-0 mt-0.5" />
+              <p role={t.type === 'error' ? 'alert' : 'status'} className="text-sm flex-1 text-navy-500">{t.message}</p>
+              <button aria-label="Dismiss notification"
+                onClick={() => remove(t.id)} className="text-slate-400 hover:text-navy-500">
                 <X className="h-4 w-4" />
               </button>
             </div>

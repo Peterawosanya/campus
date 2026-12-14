@@ -27,7 +27,7 @@ Use clearly labeled fictional demonstrations with school admin, teacher, and app
 | Segment | Status | Outcome and verification |
 | --- | --- | --- |
 | 0.1 Plan | Documented, awaiting review | Verify checkout, base, scripts, and backend scaffold. Review the documentation diff for sensitive data. |
-| 0.2 Visual foundation | Pending | Align typography, colors, spacing, controls, and states. Run frontend checks and inspect desktop, phone, labels, focus, and contrast. |
+| 0.2 Visual foundation | Complete (2026-12-14) | Shared tokens and controls applied to classes, assessments, results, and report cards. Responsive, keyboard, validation, accessibility, and contrast evidence is recorded in the [0.2 handoff](#checkpoint-02-handoff). |
 | 0.3 Navigation | Pending | Make results easy to reach. Check links, direct routes, active state, mobile menu, keyboard use, and overflow. |
 | 0.4 Class import | Pending | Select a CSV, preview records, and resolve errors. Exercise valid, empty, missing-column, and malformed files. Check feedback and phone usability. |
 | 0.5 Marks entry | Pending | Select class and term, enter and review marks, and confirm submission. Check limits, invalid input, progress, keyboard entry, and phone usability. |
@@ -41,3 +41,19 @@ Use clearly labeled fictional demonstrations with school admin, teacher, and app
 After connecting the workflow, rehearse it on staging with fictional data, verify backup restoration, and set up basic uptime and error alerts. Stop before using real pupil records or deploying to production. The owner decides pilot readiness. Fees, parent portals, chat, and AI are deferred.
 
 Deliver one feature branch and draft PR against verified `staging` per checkpoint. Run the relevant checks, review the diff for sensitive data, and pause for owner review before starting the next checkpoint.
+
+### Checkpoint 0.2 handoff
+
+**Outcome.** The workspace now uses warm neutral surfaces, deep ink text, and evergreen actions, with serif page headings and sans-serif working text. Compact spacing, quiet borders, restrained shadows, and visible focus keep tables and forms practical for school staff. Status colors remain separate from the brand palette.
+
+**Shared foundation.** `tailwind.config.js` defines color, type, spacing, radius, shadow, and focus tokens; `src/index.css` applies shared control, table, checkbox, and focus rules. Shared `Button`, `Input`/`Select`/`Textarea`, `Badge`, `Card`, `DataTable`, `EmptyState`, `Modal`, and `Toast` components have consistent states. `PageHeading` and `TableScroll` provide reusable page hierarchy and keyboard-accessible wide-table scrolling. The layout and the classes, assessments, results, report-card, and sign-in screens use the foundation.
+
+**Visual evidence.** The integrated browser was used with clearly fictional, locally intercepted review data. Desktop before/after: [classes before](docs/visual-foundation/0.2-before-classes-1440.png), [classes after](docs/visual-foundation/0.2-after-classes-1440.png), [results before](docs/visual-foundation/0.2-before-results-1440.png), and [results after](docs/visual-foundation/0.2-after-results-1440.png). Representative desktop and phone captures: [assessments, 1440px](docs/visual-foundation/0.2-after-assessments-1440.png), [assessments, 375px](docs/visual-foundation/0.2-after-assessments-375.png), [report card, 1440px](docs/visual-foundation/0.2-after-report-cards-1440.png), and [report card, 375px](docs/visual-foundation/0.2-after-report-cards-375.png). The review fixture labels its data “Fictional data · sample grades · local preview.”
+
+**Checks.** `npm run typecheck`, `npm run lint`, and `npm run build` pass. Lint reports three warnings (Fast Refresh export warnings in `Toast.tsx` and `AuthContext.tsx`, plus an existing missing dependency warning in `UsersRolesPage.tsx`); build reports the existing advisory that the main chunk exceeds 500 kB. The local visual-review harness inspected classes, assessments, results, and report cards at 375px, 768px, and 1440px: no page overflow. It also checked the wide results table’s keyboard scrolling, dialog Tab/Escape/focus return, associated score errors, success/error feedback, and ran axe-core WCAG 2.1 A/AA scans at desktop and on the class dialog: zero violations after refinement.
+
+Contrast was checked with the WCAG relative-luminance ratio formula using the configured hex colors and confirmed with axe-core. Measured examples: ink on warm surface 13.58:1; muted text on warm surface 5.85:1; muted text on the neutral table surface 4.91:1; evergreen on white 8.33:1; focus outline on white 6.40:1; and success, warning, error, and primary badge text on their tinted surfaces 6.66:1, 6.43:1, 9.77:1, and 7.31:1 respectively.
+
+**Limitations.** Real sign-in could not reach the configured Supabase host (`ERR_NAME_NOT_RESOLVED`), so screenshots and interaction checks use only the fictional local fixture; they do not verify persistence or live integrations. The real authenticated workspace was not available for a live-user check. The fixture’s results are sample grades, not live pupil data.
+
+**Rules for 0.3.** Reuse the Tailwind tokens and shared controls; keep evergreen for actions and keep workflow status colors distinct. Preserve heading/body typography and compact spacing. Use labelled controls, visible `:focus-visible` states, exact active routes, and `TableScroll` with an accessible label for wide tables. Keep mobile navigation keyboard-operable and ensure each route remains reachable directly.
