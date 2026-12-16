@@ -3,7 +3,6 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { Input, Button, Select } from '@/components/ui';
 import { GraduationCap, Loader2, ArrowLeft } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
 import type { SchoolType } from '@/types';
 
 export function RegisterPage() {
@@ -26,8 +25,8 @@ export function RegisterPage() {
 
   const handleAccountSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firstName || !lastName || !email || password.length < 6) {
-      toast('Please fill all fields. Password must be at least 6 characters.', 'warning');
+    if (!firstName || !lastName || !email || password.length < 12) {
+      toast('Please fill all fields. Password must be at least 12 characters.', 'warning');
       return;
     }
     setStep('school');
@@ -41,58 +40,13 @@ export function RegisterPage() {
     }
     setLoading(true);
 
-    const { error: signUpError } = await signUp(email, password, firstName, lastName);
-    if (signUpError) {
-      toast(signUpError, 'error');
-      setLoading(false);
-      return;
-    }
-
-    // Get current user
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) {
-      toast('Account created but school setup failed. Please contact support.', 'error');
-      setLoading(false);
-      return;
-    }
-
-    const { data: school, error: schoolErr } = await supabase
-      .from('schools')
-      .insert({
-        name: schoolName,
-        short_name: shortName || null,
-        type: schoolType,
-        address: address || null,
-        country: 'Nigeria',
-        currency: 'NGN',
-        timezone: 'Africa/Lagos',
-        phone_country_code: '+234',
-        created_by: user.id,
-      })
-      .select()
-      .single();
-
-    if (schoolErr || !school) {
-      toast('School creation failed: ' + (schoolErr?.message ?? 'Unknown error'), 'error');
-      setLoading(false);
-      return;
-    }
-
-    const { error: onboardErr } = await supabase.rpc('complete_school_onboarding', {
-      p_school_id: school.id,
-    });
-
-    if (onboardErr) {
-      toast('School created but onboarding failed: ' + onboardErr.message, 'error');
-      setLoading(false);
-      return;
-    }
-
-    toast('School registered successfully! Welcome to CampusOS.', 'success');
+    const { error } = await signUp({ email, password, firstName, lastName, schoolName, shortName, schoolType, address });
     setLoading(false);
-
-    // Force a page reload so auth context picks up the new membership
-    window.location.href = '/';
+    if (error) {
+      toast(error, 'error');
+      return;
+    }
+    toast('School registered successfully! Welcome to CampusOS.', 'success');
   };
 
   return (
@@ -119,8 +73,8 @@ export function RegisterPage() {
 
           {step === 'account' ? (
             <>
-              <h2 className="text-xl font-bold font-display text-navy-500">Create your account</h2>
-              <p className="mt-1 text-sm text-slate-500">Step 1 of 2 — Your personal details</p>
+              <h2 className="text-xl font-bold font-display text-navy-500">Register your school</h2>
+              <p className="mt-1 text-sm text-slate-500">Step 1 of 2 — School owner account</p>
 
               <form onSubmit={handleAccountSubmit} className="mt-6 space-y-4">
                 <div className="grid grid-cols-2 gap-4">
@@ -128,7 +82,7 @@ export function RegisterPage() {
                   <Input label="Last name" name="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
                 </div>
                 <Input label="Email" type="email" name="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                <Input label="Password" type="password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required hint="Minimum 6 characters" />
+                <Input label="Password" type="password" name="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={12} maxLength={256} hint="Minimum 12 characters" />
 
                 <Button type="submit" className="w-full" size="lg">Continue</Button>
               </form>

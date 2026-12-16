@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { TableScroll } from './TableScroll';
 import { cn } from '@/lib/utils';
 
 interface Column<T> {
@@ -25,8 +26,8 @@ export function DataTable<T extends Record<string, unknown>>({
 }: DataTableProps<T>) {
   if (data.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex items-center justify-center py-16 text-sm text-slate-500">
+      <div className="rounded-panel border border-slate-200 bg-white">
+        <div className="flex items-center justify-center py-9 text-sm text-slate-500">
           {empty ?? 'No records found.'}
         </div>
       </div>
@@ -34,18 +35,16 @@ export function DataTable<T extends Record<string, unknown>>({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
-      <div className="overflow-x-auto scrollbar-thin">
-        <table className="w-full">
+    <div className="rounded-panel border border-slate-200 bg-white">
+      <TableScroll label="Records table">
+        <table className="workspace-table">
           <thead>
             <tr className="border-b border-slate-200 bg-slate-50">
               {columns.map((col) => (
                 <th
                   key={col.key}
-                  className={cn(
-                    'px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500',
-                    col.className,
-                  )}
+                  scope="col"
+                  className={col.className}
                 >
                   {col.header}
                 </th>
@@ -63,7 +62,7 @@ export function DataTable<T extends Record<string, unknown>>({
                 )}
               >
                 {columns.map((col) => (
-                  <td key={col.key} className={cn('px-4 py-3 text-sm text-navy-500', col.className)}>
+                  <td key={col.key} className={col.className}>
                     {col.render ? col.render(row) : (row[col.key] as ReactNode) ?? '—'}
                   </td>
                 ))}
@@ -71,7 +70,7 @@ export function DataTable<T extends Record<string, unknown>>({
             ))}
           </tbody>
         </table>
-      </div>
+      </TableScroll>
     </div>
   );
 }

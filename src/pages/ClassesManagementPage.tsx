@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { PageHeading } from '@/components/ui/PageHeading';
+import { TableScroll } from '@/components/ui/TableScroll';
 import { BookOpen, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -7,7 +10,7 @@ import { Input, Select, Textarea } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { supabase } from '@/lib/supabase';
+import { academicApi } from '@/lib/academic-api';
 
 type Session = { id: string; name: string; starts_on: string; ends_on: string; is_current: boolean };
 type Grade = { id: string; name: string; academic_level: string; sort_order: number };
@@ -37,14 +40,14 @@ export function ClassesManagementPage() {
     if (!activeSchool) return;
     setLoading(true);
     const [sessionResult, gradeResult, classResult, sectionResult, subjectResult, staffResult, campusResult, classSubjectResult] = await Promise.all([
-      supabase.from('academic_sessions').select('id,name,starts_on,ends_on,is_current').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
-      supabase.from('grade_levels').select('id,name,academic_level,sort_order').eq('school_id', activeSchool.id).eq('is_active', true).order('sort_order'),
-      supabase.from('classes').select('id,name,grade_level_id,academic_session_id,campus_id,status').eq('school_id', activeSchool.id).order('name'),
-      supabase.from('class_sections').select('id,class_id,name,classroom,capacity,status').eq('school_id', activeSchool.id).order('name'),
-      supabase.from('subjects').select('id,name,code,academic_level,description,is_active').eq('school_id', activeSchool.id).order('name'),
-      supabase.from('staff_profiles').select('id,full_name').eq('school_id', activeSchool.id).eq('status', 'active').order('full_name'),
-      supabase.from('campuses').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
-      supabase.from('class_subjects').select('class_id,subject_id').eq('school_id', activeSchool.id),
+      academicApi.from('academic_sessions').select('id,name,starts_on,ends_on,is_current').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
+      academicApi.from('grade_levels').select('id,name,academic_level,sort_order').eq('school_id', activeSchool.id).eq('is_active', true).order('sort_order'),
+      academicApi.from('classes').select('id,name,grade_level_id,academic_session_id,campus_id,status').eq('school_id', activeSchool.id).order('name'),
+      academicApi.from('class_sections').select('id,class_id,name,classroom,capacity,status').eq('school_id', activeSchool.id).order('name'),
+      academicApi.from('subjects').select('id,name,code,academic_level,description,is_active').eq('school_id', activeSchool.id).order('name'),
+      academicApi.from('staff_profiles').select('id,full_name').eq('school_id', activeSchool.id).eq('status', 'active').order('full_name'),
+      academicApi.from('campuses').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
+      academicApi.from('class_subjects').select('class_id,subject_id').eq('school_id', activeSchool.id),
     ]);
     for (const result of [sessionResult, gradeResult, classResult, sectionResult, subjectResult, staffResult, campusResult, classSubjectResult]) {
       if (result.error) toast(result.error.message, 'error');
@@ -73,6 +76,7 @@ export function ClassesManagementPage() {
     if (table === 'classes' || table === 'class_sections') record.status = String(values.status || 'active');
     if (table === 'grade_levels') record.sort_order = Number(values.sort_order || 0);
     if (table === 'class_sections') {
+      record.academic_session_id = classes.find((item) => item.id === values.class_id)?.academic_session_id;
       record.capacity = values.capacity ? Number(values.capacity) : null;
       record.class_teacher_id = values.class_teacher_id || null;
     }
@@ -84,7 +88,7 @@ export function ClassesManagementPage() {
       record.is_active = values.is_active === 'on';
     }
     setSaving(true);
-    const { error } = await supabase.from(table).insert(record);
+    const { error } = await academicApi.from(table).insert(record);
     setSaving(false);
     if (error) { toast(error.message, 'error'); return; }
     toast(successMessage, 'success');
@@ -97,32 +101,39 @@ export function ClassesManagementPage() {
     if (!activeSchool) return;
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
     setSaving(true);
-    const { error } = await supabase.from('class_subjects').insert({
+    const { error } = await academicApi.from('class_subjects').insert({
       school_id: activeSchool.id, class_id: values.class_id, subject_id: values.subject_id,
     });
     setSaving(false);
     if (error) { toast(error.message, 'error'); return; }
     toast('Subject assigned to class.', 'success');
     setModal(null);
+    await load();
   };
 
   const gradeName = (id: string) => grades.find((item) => item.id === id)?.name ?? 'Unknown level';
   const sessionName = (id: string) => sessions.find((item) => item.id === id)?.name ?? 'Unknown session';
   return (
-    <div className="space-y-6 animate-fade-in">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><h1 className="text-2xl font-bold font-display text-navy-500">Classes & subjects</h1><p className="mt-1 text-sm text-slate-500">Configure grade levels, sessions, class sections, and subjects.</p></div>
-        <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setModal('session')}>Academic session</Button><Button variant="outline" onClick={() => setModal('grade')}>Add grade level</Button><Button variant="outline" onClick={() => setModal('subject')}>Add subject</Button><Button variant="outline" onClick={() => setModal('assign')}>Assign subject</Button><Button onClick={() => setModal('class')}><Plus className="h-4 w-4" /> Add class</Button></div>
-      </div>
+    <div className="space-y-section animate-fade-in">
+      <PageHeading
+        title="Classes & subjects"
+        description="Configure grade levels, academic sessions, class sections, and subjects."
+        actions={<><Button variant="outline" onClick={() => setModal('session')}>Academic session</Button><Button variant="outline" onClick={() => setModal('grade')}>Add grade level</Button><Button variant="outline" onClick={() => setModal('subject')}>Add subject</Button><Button variant="outline" onClick={() => setModal('assign')}>Assign subject</Button><Button onClick={() => setModal('class')}><Plus className="h-4 w-4" /> Add class</Button></>}
+      />
       {loading ? <LoadingSpinner /> : (
         <>
+          <div className="grid min-w-0 gap-section xl:grid-cols-[3fr_2fr]">
           <Card><CardHeader title="Academic sessions" description="Create sessions before configuring classes and admissions." />
-            {sessions.length ? <div className="overflow-x-auto"><table className="w-full"><thead><tr className="border-b text-left text-xs uppercase text-slate-500">{['Name', 'Starts', 'Ends', 'Status'].map((item) => <th key={item} className="px-3 py-2">{item}</th>)}</tr></thead><tbody className="divide-y">{sessions.map((session) => <tr key={session.id}><td className="px-3 py-2 text-sm font-medium">{session.name}</td><td className="px-3 py-2 text-sm">{session.starts_on}</td><td className="px-3 py-2 text-sm">{session.ends_on}</td><td className="px-3 py-2 text-sm">{session.is_current ? 'Current' : '—'}</td></tr>)}</tbody></table></div> : <EmptyState title="No academic sessions" description="Create the current academic session to continue." action={<Button size="sm" onClick={() => setModal('session')}>Add session</Button>} />}</Card>
+            {sessions.length ? <TableScroll label="Academic sessions"><table className="workspace-table"><thead><tr className="border-b text-left text-xs uppercase text-slate-500">{['Name', 'Starts', 'Ends', 'Status'].map((item) => <th key={item} scope="col">{item}</th>)}</tr></thead><tbody className="divide-y">{sessions.map((session) => <tr key={session.id}><td className="font-medium">{session.name}</td><td>{session.starts_on}</td><td>{session.ends_on}</td><td>{session.is_current ? 'Current' : '—'}</td></tr>)}</tbody></table></TableScroll> : <EmptyState title="No academic sessions" description="Create the current academic session to continue." action={<Button size="sm" onClick={() => setModal('session')}>Add session</Button>} />}</Card>
           <Card><CardHeader title="Grade levels" description="Demonstration levels can be renamed and configured to suit each school." />
             {grades.length ? <div className="flex flex-wrap gap-2">{grades.map((grade) => <span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-navy-500" key={grade.id}>{grade.name} <span className="text-xs text-slate-400">{grade.academic_level}</span></span>)}</div> : <EmptyState title="No grade levels configured" description="The school administrator can create levels in the grade-level catalogue." />}</Card>
+          </div>
           <Card><div className="flex flex-wrap items-center justify-between gap-3"><CardHeader title="Classes & sections" description="Class sections are tied to an academic session." /><Button variant="outline" onClick={() => setModal('section')}>Add class section</Button></div>
-            {classes.length ? <div className="overflow-x-auto"><table className="w-full min-w-[800px]"><thead><tr className="border-b text-left text-xs uppercase text-slate-500">{['Class', 'Level', 'Session', 'Campus', 'Sections', 'Subjects', 'Status'].map((item) => <th key={item} className="px-3 py-2">{item}</th>)}</tr></thead><tbody className="divide-y">{classes.map((item) => <tr key={item.id}><td className="px-3 py-2 text-sm font-medium">{item.name}</td><td className="px-3 py-2 text-sm">{gradeName(item.grade_level_id)}</td><td className="px-3 py-2 text-sm">{sessionName(item.academic_session_id)}</td><td className="px-3 py-2 text-sm">{campuses.find((campus) => campus.id === item.campus_id)?.name ?? '—'}</td><td className="px-3 py-2 text-sm">{sections.filter((section) => section.class_id === item.id).map((section) => <span key={section.id} className="mr-2 inline-block rounded bg-slate-100 px-2 py-1">{section.name}</span>)}</td><td className="px-3 py-2 text-sm">{classSubjects.filter((mapping) => mapping.class_id === item.id).map((mapping) => subjects.find((subject) => subject.id === mapping.subject_id)?.name).filter(Boolean).join(', ') || '—'}</td><td className="px-3 py-2 text-sm capitalize">{item.status}</td></tr>)}</tbody></table></div> : <EmptyState icon={<BookOpen className="h-7 w-7" />} title="No classes configured" description="Add grade levels and an academic session before creating classes." />}</Card>
+            {classes.length ? <TableScroll label="Classes and sections"><table className="workspace-table min-w-[800px]"><thead><tr className="border-b text-left text-xs uppercase text-slate-500">{['Class', 'Level', 'Session', 'Campus', 'Sections', 'Subjects', 'Status'].map((item) => <th key={item} scope="col">{item}</th>)}</tr></thead><tbody className="divide-y">{classes.map((item) => <tr key={item.id}><td className="font-medium">{item.name}</td><td>{gradeName(item.grade_level_id)}</td><td>{sessionName(item.academic_session_id)}</td><td>{campuses.find((campus) => campus.id === item.campus_id)?.name ?? '—'}</td><td>{sections.filter((section) => section.class_id === item.id).map((section) => section.status === 'active'
+                  ? <Link key={section.id} to={'/classes/' + section.id + '/map'} aria-label={'Classroom Map for ' + item.name + ' ' + section.name} className="mr-2 inline-block rounded bg-primary-50 px-2 py-1 font-semibold text-primary-700 underline">{section.name}</Link>
+                  : <span key={section.id} className="mr-2 inline-block rounded bg-slate-100 px-2 py-1">{section.name}</span>)}</td><td>{classSubjects.filter((mapping) => mapping.class_id === item.id).map((mapping) => subjects.find((subject) => subject.id === mapping.subject_id)?.name).filter(Boolean).join(', ') || '—'}</td><td className="capitalize">{item.status}</td></tr>)}</tbody></table></TableScroll> : <EmptyState icon={<BookOpen className="h-7 w-7" />} title="No classes configured" description="Add grade levels and an academic session before creating classes." />}</Card>
           <Card><CardHeader title="Subject catalogue" description="Subjects are reusable across classes; duplicate names and codes are rejected." />
-            {subjects.length ? <div className="overflow-x-auto"><table className="w-full"><thead><tr className="border-b text-left text-xs uppercase text-slate-500">{['Code', 'Subject', 'Level', 'Status'].map((item) => <th key={item} className="px-3 py-2">{item}</th>)}</tr></thead><tbody className="divide-y">{subjects.map((subject) => <tr key={subject.id}><td className="px-3 py-2 text-sm font-medium">{subject.code}</td><td className="px-3 py-2 text-sm">{subject.name}</td><td className="px-3 py-2 text-sm">{subject.academic_level ?? 'All levels'}</td><td className="px-3 py-2 text-sm">{subject.is_active ? 'Active' : 'Inactive'}</td></tr>)}</tbody></table></div> : <EmptyState title="No subjects yet" description="Add subjects to the catalogue, then assign them to classes." />}</Card>
+            {subjects.length ? <TableScroll label="Subject catalogue"><table className="workspace-table"><thead><tr className="border-b text-left text-xs uppercase text-slate-500">{['Code', 'Subject', 'Level', 'Status'].map((item) => <th key={item} scope="col">{item}</th>)}</tr></thead><tbody className="divide-y">{subjects.map((subject) => <tr key={subject.id}><td className="font-medium">{subject.code}</td><td>{subject.name}</td><td>{subject.academic_level ?? 'All levels'}</td><td>{subject.is_active ? 'Active' : 'Inactive'}</td></tr>)}</tbody></table></TableScroll> : <EmptyState title="No subjects yet" description="Add subjects to the catalogue, then assign them to classes." />}</Card>
         </>
       )}
       <Modal open={modal === 'session'} onClose={() => setModal(null)} title="Add academic session"><form className="space-y-4" onSubmit={(event) => void submit('academic_sessions', event, 'Academic session created.')}><Input name="name" label="Session name" placeholder="2026/2027" required /><Input name="starts_on" label="Start date" type="date" required /><Input name="ends_on" label="End date" type="date" required /><label className="flex gap-2 text-sm"><input type="checkbox" name="is_current" /> Mark as current session</label><FormActions close={() => setModal(null)} saving={saving} /></form></Modal>

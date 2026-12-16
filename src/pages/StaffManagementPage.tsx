@@ -9,7 +9,7 @@ import { Input, Select, Textarea } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { supabase } from '@/lib/supabase';
+import { academicApi } from '@/lib/academic-api';
 
 type Department = { id: string; name: string };
 type Staff = {
@@ -25,6 +25,7 @@ type Staff = {
   joined_on: string | null;
   status: string;
   date_of_birth: string | null;
+  address: string | null;
   qualifications: string | null;
   teaching_experience: string | null;
 };
@@ -50,24 +51,19 @@ export function StaffManagementPage() {
   const load = useCallback(async () => {
     if (!activeSchool) return;
     setLoading(true);
-    const [staffResult, departmentResult, sectionResult, subjectResult, membershipResult, assignmentResult] = await Promise.all([
-      supabase.from('staff_profiles').select('id,user_id,employee_id,full_name,email,phone,department_id,job_title,employment_type,joined_on,status,qualifications,teaching_experience').eq('school_id', activeSchool.id).order('full_name'),
-      supabase.from('departments').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
-      supabase.from('class_sections').select('id,name').eq('school_id', activeSchool.id).eq('status', 'active').order('name'),
-      supabase.from('subjects').select('id,name,code').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
-      supabase.from('school_memberships').select('user_id').eq('school_id', activeSchool.id).eq('is_active', true),
-      supabase.from('teacher_assignments').select('id,staff_profile_id,class_section_id,subject_id').eq('school_id', activeSchool.id),
+    const [staffResult, departmentResult, sectionResult, subjectResult, profileResult, assignmentResult] = await Promise.all([
+      academicApi.from('staff_profiles').select('id,user_id,employee_id,full_name,email,phone,department_id,job_title,employment_type,joined_on,status,qualifications,teaching_experience,date_of_birth,address').eq('school_id', activeSchool.id).order('full_name'),
+      academicApi.from('departments').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
+      academicApi.from('class_sections').select('id,name').eq('school_id', activeSchool.id).eq('status', 'active').order('name'),
+      academicApi.from('subjects').select('id,name,code').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
+      academicApi.from('user_profiles').select('id,first_name,last_name,email').eq('school_id', activeSchool.id).order('first_name'),
+      academicApi.from('teacher_assignments').select('id,staff_profile_id,class_section_id,subject_id').eq('school_id', activeSchool.id),
     ]);
     if (staffResult.error) toast(staffResult.error.message, 'error');
     if (departmentResult.error) toast(departmentResult.error.message, 'error');
     if (sectionResult.error) toast(sectionResult.error.message, 'error');
     if (subjectResult.error) toast(subjectResult.error.message, 'error');
-    if (membershipResult.error) toast(membershipResult.error.message, 'error');
     if (assignmentResult.error) toast(assignmentResult.error.message, 'error');
-    const memberIds = [...new Set((membershipResult.data ?? []).map((membership) => membership.user_id))];
-    const profileResult = memberIds.length
-      ? await supabase.from('user_profiles').select('id,first_name,last_name,email').in('id', memberIds)
-      : { data: [], error: null };
     if (profileResult.error) toast(profileResult.error.message, 'error');
     setStaff((staffResult.data ?? []) as Staff[]);
     setDepartments((departmentResult.data ?? []) as Department[]);
@@ -92,7 +88,6 @@ export function StaffManagementPage() {
     delete values.teacher_role;
     const record = {
       ...values,
-      school_id: activeSchool.id,
       user_id: userId,
       department_id: values.department_id || null,
       date_of_birth: values.date_of_birth || null,
@@ -104,32 +99,9 @@ export function StaffManagementPage() {
     delete (record as Record<string, unknown>).first_name;
     delete (record as Record<string, unknown>).last_name;
     setSaving(true);
-    const result = selected
-      ? await supabase.from('staff_profiles').update(record).eq('id', selected.id).eq('school_id', activeSchool.id)
-      : await supabase.from('staff_profiles').insert(record);
-    if (result.error) {
-      setSaving(false);
-      toast(result.error.message, 'error');
-      return;
-    }
-    if (teacherRole && userId) {
-      const membership = await supabase.from('school_memberships').select('id,is_active')
-        .eq('school_id', activeSchool.id).eq('user_id', userId).eq('role', 'teacher').maybeSingle();
-      const roleResult = membership.error
-        ? { error: membership.error }
-        : membership.data?.is_active
-          ? { error: null }
-          : membership.data
-            ? await supabase.from('school_memberships').update({ is_active: true }).eq('id', membership.data.id)
-            : await supabase.from('school_memberships').insert({ school_id: activeSchool.id, user_id: userId, role: 'teacher', is_active: true });
-      if (roleResult.error) {
-        setSaving(false);
-        toast(`Staff record saved, but teacher access could not be assigned: ${roleResult.error.message}`, 'error');
-        await load();
-        return;
-      }
-    }
+    const { error } = await academicApi.saveStaff(activeSchool.id, record, selected?.id, teacherRole);
     setSaving(false);
+    if (error) { toast(error.message, 'error'); return; }
     toast(selected ? 'Staff profile updated.' : 'Staff profile created.', 'success');
     setModal(null);
     setSelected(null);
@@ -141,7 +113,7 @@ export function StaffManagementPage() {
     if (!activeSchool) return;
     const form = Object.fromEntries(new FormData(event.currentTarget).entries());
     setSaving(true);
-    const { error } = await supabase.from('departments').insert({ ...form, school_id: activeSchool.id });
+    const { error } = await academicApi.from('departments').insert({ ...form, school_id: activeSchool.id });
     setSaving(false);
     if (error) { toast(error.message, 'error'); return; }
     toast('Department created.', 'success');
@@ -154,7 +126,7 @@ export function StaffManagementPage() {
     if (!activeSchool) return;
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
     setSaving(true);
-    const { error } = await supabase.from('teacher_assignments').insert({
+    const { error } = await academicApi.from('teacher_assignments').insert({
       school_id: activeSchool.id,
       staff_profile_id: values.staff_profile_id,
       class_section_id: values.class_section_id,
@@ -164,11 +136,12 @@ export function StaffManagementPage() {
     if (error) { toast(error.message, 'error'); return; }
     toast('Teacher assignment created.', 'success');
     setModal(null);
+    await load();
   };
 
   const removeAssignment = async (assignmentId: string) => {
     if (!activeSchool || !window.confirm('Remove this teacher assignment?')) return;
-    const { error } = await supabase.from('teacher_assignments').delete().eq('school_id', activeSchool.id).eq('id', assignmentId);
+    const { error } = await academicApi.from('teacher_assignments').remove(activeSchool.id, assignmentId);
     if (error) toast(error.message, 'error');
     else { toast('Teacher assignment removed.', 'success'); await load(); }
   };
@@ -209,7 +182,7 @@ export function StaffManagementPage() {
             <Input name="phone" label="Phone" defaultValue={selected?.phone ?? ''} />
             <Input name="employee_id" label="Employee ID" required defaultValue={selected?.employee_id ?? ''} />
             <Input name="date_of_birth" label="Date of birth" type="date" defaultValue={selected?.date_of_birth ?? ''} />
-            <Input name="address" label="Address" />
+            <Input name="address" label="Address" defaultValue={selected?.address ?? ''} />
             <Select name="department_id" label="Department" defaultValue={selected?.department_id ?? ''}><option value="">Select department</option>{departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}</Select>
             <Input name="job_title" label="Job title" defaultValue={selected?.job_title ?? ''} />
             <Select name="employment_type" label="Employment type" defaultValue={selected?.employment_type ?? ''}><option value="">Select type</option><option>Full-time</option><option>Part-time</option><option>Contract</option><option>Temporary</option></Select>

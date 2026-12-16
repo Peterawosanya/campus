@@ -1,0 +1,63 @@
+name: CampusOS checks
+
+on:
+  pull_request:
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        database: [campusos_ci, campusos_rebuild]
+    defaults:
+      run:
+        working-directory: server
+    env:
+      DATABASE_URL: postgres://campusos:ci-only@127.0.0.1:5432/${{ matrix.database }}
+      TEST_DATABASE_URL: postgres://campusos:ci-only@127.0.0.1:5432/${{ matrix.database }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: campusos
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ${{ matrix.database }}
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U campusos -d ${{ matrix.database }}"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Apply baseline and verify a safe rerun
+        run: |
+          npm run db:migrate
+          npm run db:migrate
+      - run: npm test

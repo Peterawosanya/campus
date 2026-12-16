@@ -4,9 +4,30 @@ School management and learning platform for Nigerian primary and secondary schoo
 
 **Tagline:** One school. One connected platform.
 
-This repository is a working product, built in milestones. **Milestones 1 and 2 have application code and migrations; their database workflows still require deployment verification. Milestone 3 is in progress.** Later modules remain placeholders until their database workflows are built.
+CampusOS is the school workspace product. Cedarfield Academy is a fictional school for the separate demo. Milestone 6 covers drafting and reviewing announcements. Milestone 7 starts with school and role isolation checks. The table below records the open work in earlier milestones.
 
-## Current architecture
+## Current Node.js setup
+
+Sign-in, school registration, and dashboard data use the Fastify API and PostgreSQL. No Supabase account is needed for these flows. Start PostgreSQL and apply the Node migrations using the [backend setup](server/README.md#run-locally). Open `/register` to create a school and its owner account. Use `/login` to return to that school?s dashboard. A separate demo environment can show Cedarfield Academy without mixing its accounts or data into the school workspace. CampusOS platform operators use `/platform` for the registered school directory.
+
+Classes, enrolments, staff assignments, attendance, assessments, results, report cards, timetable, and school announcements use the Node API. Some broader school operations still need migration, including the full student and guardian directories, admissions, document storage, and school settings. The milestone notes below describe historical Supabase implementations.
+
+## Active roadmap
+
+| Milestone | Available | Still open |
+| --- | --- | --- |
+| 1 ? Identity and onboarding | Registration, school sign-in, sessions and role dashboards | Email verification and self-service account recovery |
+| 2 ? School operations | Classes, enrolment and staff assignments | Full student and guardian directories, admissions, private documents and settings |
+| 3 ? Academic workflows | Attendance, assessments, results, report cards and timetable use Node.js | Full staging acceptance and pilot verification |
+| 4 ? Communication and classroom | Noticeboard and Classroom Map | Class-targeted notices and delivery notifications |
+| 5 ? Finance | Fee catalogue | Invoices, receipts and payment collection |
+| 6 ? AI assistant | Editable announcement drafts transfer to the noticeboard for review. A template is available locally. | Live provider verification and further school workflows |
+| 7 ? Permissions and readiness | Automated checks for cross-school reads and writes, direct database permissions, and access revoked during a session | Full staging and recovery verification |
+| 8 ? UI and interaction design | Design direction scoped | Workspace redesign and full desktop and mobile review |
+
+The UI milestone starts with desktop and mobile designs for the owner dashboard, teacher attendance register, and school noticeboard. Review those directions before extending them. Use a consistent typography and colour system, give routine school tasks the strongest visual hierarchy, and design distinct layout patterns for dashboards, registers, and reports. Review keyboard navigation, focus, contrast, loading, empty, and error states at 375px and 1440px with realistic school data.
+
+## Earlier Supabase architecture
 
 | Layer | Choice |
 | --- | --- |
@@ -63,7 +84,7 @@ The student profile's documents, attendance, results, and fees tabs intentionall
 
 After applying the migrations, create an academic session in **Classes & Subjects**, then terms and classes/sections before setting up assessments, results, or timetables. Default Nursery/Primary/JSS/SS levels are seeded per school and can be extended.
 
-## Setup
+## Earlier Supabase setup
 
 1. Copy `.env.example` to `.env` and add your Supabase URL and **anon** key.
 2. Apply migrations in `supabase/migrations/` to the project (Supabase CLI or dashboard).
@@ -83,6 +104,8 @@ npm run build
 ```
 
 ## Demo logins (fictional)
+
+Use these accounts only in the separate Cedarfield demo environment. See the [demo setup](server/README.md#separate-cedarfield-demo).
 
 Password for all: `cedarfield2026`
 
@@ -128,11 +151,11 @@ Milestone 2 smoke checks (after applying the new migration and creating a sessio
 
 Milestone 3 application checks run locally with `npm run typecheck`, `npm run lint`, and `npm run build`. Database tests remain outstanding until the migration is applied: verify attendance duplicate handling/backdating/holiday rules and linked-parent visibility; score range, missing-score and workflow rules; result weighting/publication/correction history; and class, teacher, and room timetable conflicts under concurrent requests.
 
-## Deployment
+## Earlier Supabase deployment
 
 - Frontend: Vite build on Vercel (set the `VITE_` env vars).
 - Database / auth / storage / edge functions: Supabase.
 
 ## Implemented vs outstanding
 
-See the product specification in the project brief. **Implemented in code:** Milestone 1 identity and onboarding; Milestone 2 school operations; and the first Milestone 3 attendance, assessment, results, and timetable workflows. **Outstanding:** apply migrations in order to the authorized Supabase project; validate all database policies and workflows; add fictional demo data, student self-account linking, term-by-term attendance summaries, full report-card attendance summaries and PDF export, and broader performance dashboards; then fix any deployment-specific issues. Do not begin Milestone 4 until Milestone 3 acceptance checks pass.
+See the product specification in the project brief. **Implemented in code:** Milestone 1 identity and onboarding; Milestone 2 school operations; and the first Milestone 3 attendance, assessment, results, and timetable workflows. **Outstanding:** apply migrations in order to the authorized Supabase project; validate all database policies and workflows; add fictional demo data, student self-account linking, term-by-term attendance summaries, full report-card attendance summaries and PDF export, and broader performance dashboards; then fix any deployment-specific issues. This section records the earlier Supabase state. See the active roadmap above for the Node migration and Milestone 4 work.

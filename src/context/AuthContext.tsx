@@ -1,12 +1,22 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
-import type { UserProfile, SchoolMembership, School, SchoolRole } from '@/types';
+import { campusRequest, type Account } from '@/lib/campus-api';
+import type { UserProfile, SchoolMembership, School, SchoolRole, SchoolType } from '@/types';
 import { highestRole, uniqueRoles } from '@/config/permissions';
 
+interface Registration {
+  email: string;
+  password: string;
+  firstName: string;
+  lastName: string;
+  schoolName: string;
+  schoolType: SchoolType;
+  shortName: string;
+  address: string;
+}
+
 interface AuthContextValue {
-  session: Session | null;
-  user: User | null;
+  session: Account | null;
+  user: Account['user'] | null;
   profile: UserProfile | null;
   memberships: (SchoolMembership & { schools?: School })[];
   activeSchool: School | null;
@@ -16,8 +26,8 @@ interface AuthContextValue {
   setActiveSchoolId: (schoolId: string) => void;
   setActiveRole: (role: SchoolRole) => void;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signUp: (email: string, password: string, firstName: string, lastName: string) => Promise<{ error: string | null }>;
-  signOut: () => Promise<void>;
+  signUp: (details: Registration) => Promise<{ error: string | null }>;
+  signOut: () => Promise<{ error: string | null }>;
   refresh: () => Promise<void>;
 }
 
@@ -27,32 +37,15 @@ const ACTIVE_SCHOOL_KEY = 'campusos_active_school';
 const ACTIVE_ROLE_KEY = 'campusos_active_role';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [memberships, setMemberships] = useState<(SchoolMembership & { schools?: School })[]>([]);
+  const [session, setSession] = useState<Account | null>(null);
+  const { user = null, profile = null, memberships = [] } = session ?? {};
   const [activeSchoolId, setActiveSchoolIdState] = useState<string | null>(null);
   const [activeRoleState, setActiveRoleState] = useState<SchoolRole | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const loadUserData = async (userId: string) => {
-    const { data: profileData } = await supabase
-      .from('user_profiles')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle();
-
-    const { data: membershipData } = await supabase
-      .from('school_memberships')
-      .select('*, schools(*)')
-      .eq('user_id', userId)
-      .eq('is_active', true)
-      .order('joined_at', { ascending: true });
-
-    const rows = (membershipData as (SchoolMembership & { schools?: School })[]) ?? [];
-    setProfile(profileData as UserProfile | null);
-    setMemberships(rows);
-
+  const applyAccount = (account: Account | null) => {
+    setSession(account);
+    const rows = account?.memberships ?? [];
     const schools = rows.map((m) => m.schools).filter(Boolean) as School[];
     const uniqueSchoolIds = [...new Set(schools.map((s) => s.id))];
     const storedSchool = localStorage.getItem(ACTIVE_SCHOOL_KEY);
@@ -76,39 +69,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => {
-    let mounted = true;
-
-    supabase.auth.getSession().then(({ data: { session: s } }) => {
-      if (!mounted) return;
-      setSession(s);
-      setUser(s?.user ?? null);
-      if (s?.user) {
-        loadUserData(s.user.id).finally(() => mounted && setLoading(false));
-      } else {
-        setLoading(false);
-      }
-    });
-
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, s) => {
-      (async () => {
-        setSession(s);
-        setUser(s?.user ?? null);
-        if (s?.user) {
-          await loadUserData(s.user.id);
-        } else {
-          setProfile(null);
-          setMemberships([]);
-          setActiveSchoolIdState(null);
-          setActiveRoleState(null);
-        }
-        setLoading(false);
-      })();
-    });
-
-    return () => {
-      mounted = false;
-      authListener.subscription.unsubscribe();
-    };
+    const controller = new AbortController();
+    campusRequest<{ account: Account | null }>('/auth/session', undefined, controller.signal)
+      .then(({ account }) => {
+        if (!controller.signal.aborted) applyAccount(account);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) applyAccount(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, []);
 
   const setActiveSchoolId = (schoolId: string) => {
@@ -128,36 +100,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setActiveRoleState(role);
   };
 
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error?.message ?? null };
+  const authenticate = async (path: string, details: object) => {
+    try {
+      applyAccount(await campusRequest<Account>(path, details));
+      return { error: null };
+    } catch (error) {
+      return { error: (error as Error).message };
+    }
   };
 
-  const signUp = async (email: string, password: string, firstName: string, lastName: string) => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { first_name: firstName, last_name: lastName } },
-    });
-    if (error) return { error: error.message };
-    if (data.user) {
-      await loadUserData(data.user.id);
-    }
-    return { error: null };
-  };
+  const signIn = (email: string, password: string) => authenticate('/auth/login', { email, password });
+  const signUp = (details: Registration) => authenticate('/auth/register', details);
 
   const signOut = async () => {
-    localStorage.removeItem(ACTIVE_SCHOOL_KEY);
-    localStorage.removeItem(ACTIVE_ROLE_KEY);
-    await supabase.auth.signOut();
-    setProfile(null);
-    setMemberships([]);
-    setActiveSchoolIdState(null);
-    setActiveRoleState(null);
+    try {
+      await campusRequest('/auth/logout', {});
+      localStorage.removeItem(ACTIVE_SCHOOL_KEY);
+      localStorage.removeItem(ACTIVE_ROLE_KEY);
+      applyAccount(null);
+      return { error: null };
+    } catch (error) {
+      return { error: (error as Error).message };
+    }
   };
 
   const refresh = async () => {
-    if (user) await loadUserData(user.id);
+    const { account } = await campusRequest<{ account: Account | null }>('/auth/session');
+    applyAccount(account);
   };
 
   const activeSchool = memberships.find((m) => m.school_id === activeSchoolId)?.schools ?? null;

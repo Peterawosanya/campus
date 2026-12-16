@@ -1,21 +1,39 @@
-import Fastify from 'fastify';
-import { healthRoutes } from './routes/health.js';
+import { createApp } from './app.js';
+import { readServerConfig } from './config.js';
 
-const app = Fastify({
-  logger: true,
-});
+async function start() {
+  let config: ReturnType<typeof readServerConfig>;
+  try {
+    config = readServerConfig();
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exitCode = 1;
+    return;
+  }
 
-app.register(healthRoutes, { prefix: '/api' });
+  const app = createApp(config.databaseUrl);
+  try {
+    await app.listen({ port: config.port, host: config.host });
+  } catch {
+    app.log.error('CampusOS API failed to listen. Check HOST and PORT.');
+    process.exitCode = 1;
+    await app.close();
+    return;
+  }
 
-const port = Number(process.env.PORT ?? 3001);
-const host = process.env.HOST ?? '127.0.0.1';
+  let stopping = false;
+  async function stop() {
+    if (stopping) return;
+    stopping = true;
+    try {
+      await app.close();
+    } catch {
+      app.log.error('CampusOS API could not shut down cleanly.');
+      process.exitCode = 1;
+    }
+  }
+  process.once('SIGINT', stop);
+  process.once('SIGTERM', stop);
+}
 
-app
-  .listen({ port, host })
-  .then((address) => {
-    app.log.info(`CampusOS API listening at ${address}`);
-  })
-  .catch((err) => {
-    app.log.error(err);
-    process.exit(1);
-  });
+void start();

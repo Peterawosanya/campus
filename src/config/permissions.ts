@@ -29,6 +29,8 @@ export const USERS_ROLES: SchoolRole[] = [
   'school_admin',
 ];
 
+export const FINANCE_ROLES: SchoolRole[] = ['platform_admin', 'school_owner', 'school_admin', 'bursar'];
+
 const ROUTE_ROLES: Record<string, SchoolRole[]> = {
   '/dashboard': ROLE_PRIORITY,
   '/users': USERS_ROLES,
@@ -36,7 +38,7 @@ const ROUTE_ROLES: Record<string, SchoolRole[]> = {
   '/students': ['platform_admin', 'school_owner', 'school_admin', 'academic_admin'],
   '/guardians': ['platform_admin', 'school_owner', 'school_admin', 'academic_admin'],
   '/staff': ['platform_admin', 'school_owner', 'school_admin'],
-  '/schools': ['platform_admin', 'school_owner'],
+  '/schools': ['platform_admin'],
   '/admissions': ['platform_admin', 'school_owner', 'school_admin'],
   '/classes': ['platform_admin', 'school_owner', 'school_admin', 'academic_admin'],
   '/enrollments': ['platform_admin', 'school_owner', 'school_admin', 'academic_admin'],
@@ -45,9 +47,9 @@ const ROUTE_ROLES: Record<string, SchoolRole[]> = {
   '/assessments': ['platform_admin', 'school_owner', 'school_admin', 'academic_admin', 'teacher'],
   '/results': ['platform_admin', 'school_owner', 'school_admin', 'academic_admin', 'teacher', 'parent', 'student'],
   '/report-cards': ['platform_admin', 'school_owner', 'school_admin', 'academic_admin', 'teacher', 'parent', 'student'],
-  '/finance': ['platform_admin', 'school_owner', 'school_admin', 'bursar', 'parent'],
-  '/announcements': ['platform_admin', 'school_owner', 'school_admin', 'teacher', 'parent', 'student'],
-  '/ai': ['platform_admin', 'school_owner', 'school_admin', 'academic_admin', 'teacher'],
+  '/finance': FINANCE_ROLES,
+  '/announcements': ROLE_PRIORITY,
+  '/ai': MANAGEMENT_ROLES,
 };
 
 export function highestRole(roles: SchoolRole[]): SchoolRole | null {

@@ -1,104 +1,84 @@
-import { forwardRef, type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
-interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
+interface FieldText {
   label?: string;
   error?: string;
   hint?: string;
 }
 
-export const Input = forwardRef<HTMLInputElement, InputProps>(
+function Field({ id, label, error, hint, children }: FieldText & { id: string; children: ReactNode }) {
+  return (
+    <div className="min-w-0 space-y-1.5">
+      {label && <label htmlFor={id} className="block text-sm font-semibold">{label}</label>}
+      {children}
+      {error && <p id={id + '-error'} className="text-xs font-medium text-error-700">{error}</p>}
+      {hint && <p id={id + '-hint'} className="text-xs text-slate-500">{hint}</p>}
+    </div>
+  );
+}
+
+function descriptionIds(id: string, error?: string, hint?: string, describedBy?: string) {
+  return [describedBy, error && id + '-error', hint && id + '-hint'].filter(Boolean).join(' ') || undefined;
+}
+
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & FieldText>(
   ({ label, error, hint, className, id, ...props }, ref) => {
-    const inputId = id ?? props.name;
+    const generatedId = useId();
+    const fieldId = id ?? generatedId;
     return (
-      <div className="space-y-1.5">
-        {label && (
-          <label htmlFor={inputId} className="block text-sm font-medium text-navy-500">
-            {label}
-          </label>
-        )}
+      <Field id={fieldId} label={label} error={error} hint={hint}>
         <input
-          ref={ref}
-          id={inputId}
-          className={cn(
-            'w-full h-10 rounded-lg border bg-white px-3 text-sm text-navy-500 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent',
-            error ? 'border-error-300 focus:ring-error-400' : 'border-slate-300',
-            className,
-          )}
           {...props}
+          ref={ref}
+          id={fieldId}
+          aria-invalid={error ? true : props['aria-invalid']}
+          aria-describedby={descriptionIds(fieldId, error, hint, props['aria-describedby'])}
+          className={cn('field-control h-10 px-3', className)}
         />
-        {error ? (
-          <p className="text-xs text-error-500">{error}</p>
-        ) : hint ? (
-          <p className="text-xs text-slate-500">{hint}</p>
-        ) : null}
-      </div>
+      </Field>
     );
   },
 );
 Input.displayName = 'Input';
 
-interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
-  label?: string;
-  error?: string;
-}
-
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(
-  ({ label, error, className, id, children, ...props }, ref) => {
-    const selectId = id ?? props.name;
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & FieldText>(
+  ({ label, error, hint, className, id, children, ...props }, ref) => {
+    const generatedId = useId();
+    const fieldId = id ?? generatedId;
     return (
-      <div className="space-y-1.5">
-        {label && (
-          <label htmlFor={selectId} className="block text-sm font-medium text-navy-500">
-            {label}
-          </label>
-        )}
+      <Field id={fieldId} label={label} error={error} hint={hint}>
         <select
-          ref={ref}
-          id={selectId}
-          className={cn(
-            'w-full h-10 rounded-lg border bg-white px-3 text-sm text-navy-500 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent',
-            error ? 'border-error-300 focus:ring-error-400' : 'border-slate-300',
-            className,
-          )}
           {...props}
+          ref={ref}
+          id={fieldId}
+          aria-invalid={error ? true : props['aria-invalid']}
+          aria-describedby={descriptionIds(fieldId, error, hint, props['aria-describedby'])}
+          className={cn('field-control h-10 px-2.5', className)}
         >
           {children}
         </select>
-        {error && <p className="text-xs text-error-500">{error}</p>}
-      </div>
+      </Field>
     );
   },
 );
 Select.displayName = 'Select';
 
-interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
-  label?: string;
-  error?: string;
-}
-
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ label, error, className, id, ...props }, ref) => {
-    const textareaId = id ?? props.name;
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement> & FieldText>(
+  ({ label, error, hint, className, id, ...props }, ref) => {
+    const generatedId = useId();
+    const fieldId = id ?? generatedId;
     return (
-      <div className="space-y-1.5">
-        {label && (
-          <label htmlFor={textareaId} className="block text-sm font-medium text-navy-500">
-            {label}
-          </label>
-        )}
+      <Field id={fieldId} label={label} error={error} hint={hint}>
         <textarea
-          ref={ref}
-          id={textareaId}
-          className={cn(
-            'w-full rounded-lg border bg-white px-3 py-2 text-sm text-navy-500 placeholder:text-slate-400 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent min-h-[80px] resize-y',
-            error ? 'border-error-300 focus:ring-error-400' : 'border-slate-300',
-            className,
-          )}
           {...props}
+          ref={ref}
+          id={fieldId}
+          aria-invalid={error ? true : props['aria-invalid']}
+          aria-describedby={descriptionIds(fieldId, error, hint, props['aria-describedby'])}
+          className={cn('field-control min-h-20 resize-y px-3 py-2', className)}
         />
-        {error && <p className="text-xs text-error-500">{error}</p>}
-      </div>
+      </Field>
     );
   },
 );

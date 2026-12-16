@@ -1,10 +1,11 @@
+import { demoWorkspaceUrl, isDemoWorkspace, schoolWorkspaceUrl } from '@/config/workspace';
 import { useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
 import { Input, Button } from '@/components/ui';
-import { GraduationCap, Loader2 } from 'lucide-react';
+import { GraduationCap } from 'lucide-react';
 
-export function LoginPage() {
+export function LoginPage({ platform = false }: { platform?: boolean }) {
   const { signIn } = useAuth();
   const { toast } = useToast();
   const [email, setEmail] = useState('');
@@ -24,6 +25,13 @@ export function LoginPage() {
     }
   };
 
+  const openDemoPlatform = async () => {
+    setLoading(true);
+    const { error } = await signIn('platform@cedarfield.edu.ng', 'cedarfield2026');
+    setLoading(false);
+    if (error) toast(error, 'error');
+  };
+
   return (
     <div className="min-h-screen flex">
       {/* Left panel */}
@@ -41,7 +49,7 @@ export function LoginPage() {
           </div>
 
           <div className="max-w-md">
-            <h1 className="text-4xl font-bold font-display leading-tight text-balance">
+            <h1 className="text-4xl font-bold font-display leading-tight text-balance text-white">
               One school. One connected platform.
             </h1>
             <p className="mt-4 text-lg text-navy-100 leading-relaxed">
@@ -78,9 +86,9 @@ export function LoginPage() {
             <span className="text-xl font-bold font-display text-navy-500">CampusOS</span>
           </div>
 
-          <h2 className="text-2xl font-bold font-display text-navy-500">Sign in to your account</h2>
+          <h2 className="text-2xl font-bold font-display text-navy-500">{platform ? 'CampusOS platform sign-in' : isDemoWorkspace ? 'Cedarfield demo sign-in' : 'Sign in to CampusOS'}</h2>
           <p className="mt-2 text-sm text-slate-500">
-            Enter your credentials to access your school dashboard.
+            {platform ? 'Use an account with CampusOS platform access to open the registered school directory.' : isDemoWorkspace ? 'Cedarfield Academy is a fictional school. Use this separate workspace to explore with sample data.' : 'Use your school account to open your CampusOS dashboard.'}
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-4">
@@ -105,14 +113,27 @@ export function LoginPage() {
               autoComplete="current-password"
             />
 
-            <Button type="submit" className="w-full" size="lg" disabled={loading}>
-              {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : 'Sign in'}
+            <Button type="submit" className="w-full" size="lg" loading={loading}>
+              Sign in
             </Button>
           </form>
 
-          <div className="mt-6 rounded-lg border border-primary-100 bg-primary-50 p-4">
+          {isDemoWorkspace ? (
+            <div className="mt-6 space-y-3 border-t pt-5">
+              {platform
+                ? <Button type="button" variant="outline" className="w-full" loading={loading} onClick={() => void openDemoPlatform()}>Open demo platform console</Button>
+                : <a className="block rounded-control border px-4 py-3 text-center text-sm font-semibold text-primary-700" href="/demo/classroom">Open the demo classroom</a>}
+              {schoolWorkspaceUrl && <a href={schoolWorkspaceUrl} className="block text-center text-sm font-semibold text-primary-700 underline">Go to the CampusOS school workspace</a>}
+            </div>
+          ) : (
+            <a href="/register" className="mt-5 block rounded-control border border-primary-600 px-4 py-3 text-center text-sm font-semibold text-primary-700 hover:bg-primary-50">
+              Register your school
+            </a>
+          )}
+
+          {isDemoWorkspace && <div className="mt-6 rounded-lg border border-primary-100 bg-primary-50 p-4">
             <p className="text-xs font-semibold text-primary-700 uppercase tracking-wide">Cedarfield Academy (fictional demo)</p>
-            <p className="mt-1 text-xs text-primary-800">Password for all demo accounts: <span className="font-medium">cedarfield2026</span></p>
+            <p className="mt-1 text-xs text-primary-800">Demo password: <span className="font-medium">cedarfield2026</span></p>
             <div className="mt-2 space-y-1 text-xs text-primary-800">
               <p><span className="font-medium">Platform:</span> platform@cedarfield.edu.ng</p>
               <p><span className="font-medium">Owner:</span> owner@cedarfield.edu.ng</p>
@@ -123,12 +144,11 @@ export function LoginPage() {
               <p><span className="font-medium">Parent:</span> parent@cedarfield.edu.ng</p>
               <p><span className="font-medium">Student:</span> student@cedarfield.edu.ng</p>
             </div>
-          </div>
-
-          <p className="mt-6 text-center text-sm text-slate-500">
-            Need to register a new school?{' '}
-            <a href="/register" className="font-medium text-primary-600 hover:text-primary-700">
-              Create account
+          </div>}
+          <p className="mt-5 text-center text-sm"><a className="font-semibold text-primary-700 underline" href={platform ? '/login' : '/platform'}>{platform ? 'School sign-in' : 'CampusOS platform sign-in'}</a></p>
+          <p className="mt-4 text-center text-sm text-slate-600">
+            <a href={demoWorkspaceUrl ?? '/demo/academic-workflow'} className="font-semibold text-primary-700 underline">
+              {demoWorkspaceUrl ? 'Explore the Cedarfield demo' : 'Try the fictional academic workflow'}
             </a>
           </p>
         </div>

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
-import { useEffect } from 'react';
+import { useLayoutEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { Button } from './Button';
 import { cn } from '@/lib/utils';
 
 interface ModalProps {
@@ -20,43 +20,51 @@ const sizes = {
 };
 
 export function Modal({ open, onClose, title, description, children, size = 'md', footer }: ModalProps) {
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handler);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const descriptionId = useId();
+
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    if (!open || !element) return;
+
+    const trigger = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    element.showModal();
     document.body.style.overflow = 'hidden';
     return () => {
-      window.removeEventListener('keydown', handler);
-      document.body.style.overflow = '';
+      element.close();
+      document.body.style.overflow = previousOverflow;
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-navy-500/40 backdrop-blur-sm animate-fade-in" onClick={onClose} />
-      <div className={cn('relative w-full rounded-2xl bg-white shadow-xl animate-scale-in', sizes[size])}>
-        {(title || description) && (
-          <div className="flex items-start justify-between gap-4 p-6 pb-4">
-            <div>
-              {title && <h2 className="text-lg font-semibold text-navy-500">{title}</h2>}
-              {description && <p className="text-sm text-slate-500 mt-1">{description}</p>}
-            </div>
-            <button
-              onClick={onClose}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-500 transition-colors"
-            >
-              <X className="h-5 w-5" />
-            </button>
+    <dialog
+      ref={dialog}
+      aria-label={title ? undefined : 'Dialog'}
+      aria-labelledby={title ? titleId : undefined}
+      aria-describedby={description ? descriptionId : undefined}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
+      className={cn('m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain rounded-panel border border-slate-200 bg-white p-0 text-navy-500 shadow-lg backdrop:bg-navy-900/55', sizes[size])}
+    >
+      <div className="min-w-0">
+        <header className="flex items-start justify-between gap-3 border-b border-slate-200 px-panel py-3">
+          <div>
+            {title && <h2 id={titleId} className="text-xl font-normal">{title}</h2>}
+            {description && <p id={descriptionId} className="mt-1 text-sm text-slate-600">{description}</p>}
           </div>
-        )}
-        <div className="px-6 py-4">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-3 p-6 pt-4 border-t border-slate-100">{footer}</div>}
+          <Button type="button" size="icon" variant="ghost" onClick={onClose} aria-label="Close dialog" className="ml-auto">
+            <X aria-hidden="true" className="size-5" />
+          </Button>
+        </header>
+        <div className="p-panel">{children}</div>
+        {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 px-panel py-3">{footer}</footer>}
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -71,13 +79,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({
-  open,
-  onClose,
-  onConfirm,
-  title,
-  message,
-  confirmLabel = 'Confirm',
-  variant = 'danger',
+  open, onClose, onConfirm, title, message, confirmLabel = 'Confirm', variant = 'danger',
 }: ConfirmDialogProps) {
   return (
     <Modal
@@ -87,24 +89,8 @@ export function ConfirmDialog({
       size="sm"
       footer={
         <>
-          <button
-            onClick={onClose}
-            className="h-10 px-4 rounded-lg text-sm font-medium text-navy-500 hover:bg-slate-100 transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => {
-              onConfirm();
-              onClose();
-            }}
-            className={cn(
-              'h-10 px-4 rounded-lg text-sm font-medium text-white transition-colors',
-              variant === 'danger' ? 'bg-error-400 hover:bg-error-500' : 'bg-primary-500 hover:bg-primary-600',
-            )}
-          >
-            {confirmLabel}
-          </button>
+          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant={variant} onClick={() => { onConfirm(); onClose(); }}>{confirmLabel}</Button>
         </>
       }
     >

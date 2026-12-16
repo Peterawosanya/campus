@@ -1,17 +1,45 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { isDemoWorkspace } from '@/config/workspace';
+import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { getNavItemsForRoles } from '@/config/navigation';
 import { Avatar } from '@/components/ui/Avatar';
 import { ROLE_LABELS, ROLE_SHORT_LABELS } from '@/types';
 import { cn } from '@/lib/utils';
-import { GraduationCap, ChevronDown, Menu, X, LogOut, Search, Bell } from 'lucide-react';
+import { ChevronDown, Menu, X, LogOut } from 'lucide-react';
+
+function trapDialogFocus(event: React.KeyboardEvent<HTMLDialogElement>) {
+  if (event.key !== 'Tab') return;
+
+  const dialog = event.currentTarget;
+  const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  ));
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const focusOutside = !dialog.contains(document.activeElement);
+
+  if (!first || !last) {
+    event.preventDefault();
+    dialog.focus();
+  } else if ((event.shiftKey && (document.activeElement === first || focusOutside)) ||
+    (!event.shiftKey && document.activeElement === last)) {
+    event.preventDefault();
+    (event.shiftKey ? last : first).focus();
+  } else if (!event.shiftKey && focusOutside) {
+    event.preventDefault();
+    first.focus();
+  }
+}
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const { profile, memberships, activeSchool, activeRole, activeRoles, setActiveSchoolId, setActiveRole, signOut } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [schoolMenuOpen, setSchoolMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const mobileNavigation = useRef<HTMLDialogElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -27,25 +55,42 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const currentPath = location.pathname;
   const breadcrumb = (() => {
+    if (/^\/classes\/[^/]+\/map$/.test(currentPath)) return 'Classroom Map';
     const allItems = navSections.flatMap((s) => s.items);
     const current = allItems.find((i) => i.path === currentPath);
     return current?.label ?? 'Dashboard';
   })();
 
+  const { toast } = useToast();
   const handleSignOut = async () => {
-    await signOut();
+    const { error } = await signOut();
+    if (error) {
+      toast(error, 'error');
+      return;
+    }
     navigate('/');
   };
 
+  useEffect(() => {
+    const dialog = mobileNavigation.current;
+    const trigger = menuButton.current;
+    if (!sidebarOpen || !dialog) return;
+
+    dialog.showModal();
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Close navigation"]')?.focus();
+    return () => {
+      if (dialog.open) dialog.close();
+      trigger?.focus();
+    };
+  }, [sidebarOpen]);
+
   const sidebar = (
-    <div className="flex h-full flex-col bg-navy-500 text-white">
+    <div data-dark-surface className="flex h-full flex-col bg-navy-900 text-white">
       {/* Logo */}
-      <div className="flex h-16 items-center gap-3 px-6 border-b border-navy-600">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-500">
-          <GraduationCap className="h-5 w-5 text-white" />
-        </div>
-        <span className="text-lg font-bold font-display">CampusOS</span>
-        <button onClick={() => setSidebarOpen(false)} className="ml-auto lg:hidden text-navy-200 hover:text-white">
+      <div className="flex min-h-20 items-center gap-3 border-b border-navy-600 px-5">
+        <span aria-hidden="true" className="campus-mark"><span /><span /><span /></span>
+        <span className="font-display text-2xl tracking-tight">CampusOS</span>
+        <button onClick={() => setSidebarOpen(false)} aria-label="Close navigation" className="ml-auto lg:hidden text-navy-200 hover:text-white">
           <X className="h-5 w-5" />
         </button>
       </div>
@@ -55,6 +100,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="px-3 py-3 border-b border-navy-600 relative">
           <button
             onClick={() => setSchoolMenuOpen(!schoolMenuOpen)}
+            aria-expanded={schoolMenuOpen}
             className="w-full flex items-center gap-2 rounded-lg px-3 py-2.5 bg-navy-600 hover:bg-navy-700 transition-colors"
           >
             <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary-500 text-sm font-bold flex-shrink-0">
@@ -96,9 +142,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="px-3 py-2 border-b border-navy-600">
           <p className="px-3 mb-1.5 text-2xs font-semibold uppercase tracking-wider text-navy-300">Acting as</p>
           <select
+            aria-label="Acting role"
             value={activeRole ?? ''}
             onChange={(e) => setActiveRole(e.target.value as typeof activeRoles[number])}
-            className="w-full rounded-lg bg-navy-600 border border-navy-500 px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary-400"
+            className="w-full rounded-lg bg-navy-600 border border-navy-500 px-3 py-2 text-sm text-white "
           >
             {activeRoles.map((role) => (
               <option key={role} value={role}>
@@ -110,7 +157,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 py-4 space-y-6">
+      <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto scrollbar-thin px-3 py-4 space-y-4">
+        {isDemoWorkspace && <NavLink to="/demo/classroom" onClick={() => setSidebarOpen(false)} className="block rounded-control px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Demo Classroom Map</NavLink>}
         {navSections.map((section) => (
           <div key={section.label}>
             <p className="px-3 mb-2 text-2xs font-semibold uppercase tracking-wider text-navy-300">{section.label}</p>
@@ -126,7 +174,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       cn(
                         'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                         isActive
-                          ? 'bg-primary-500 text-white'
+                          ? 'border-l-2 border-[#f4cf86] bg-navy-500 text-white'
                           : 'text-navy-100 hover:bg-navy-600 hover:text-white',
                       )
                     }
@@ -134,7 +182,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     <Icon className="h-4 w-4 flex-shrink-0" />
                     <span className="flex-1">{item.label}</span>
                     {item.badge && (
-                      <span className="rounded-full bg-success-500 px-1.5 py-0.5 text-2xs font-semibold text-white">
+                      <span className="rounded-full bg-success-100 px-1.5 py-0.5 text-2xs font-semibold text-success-900">
                         {item.badge}
                       </span>
                     )}
@@ -150,6 +198,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="border-t border-navy-600 p-3">
         <button
           onClick={() => setProfileMenuOpen(!profileMenuOpen)}
+          aria-expanded={profileMenuOpen}
           className="w-full flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-navy-600 transition-colors"
         >
           <Avatar
@@ -186,49 +235,49 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Mobile sidebar */}
       {sidebarOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-navy-500/50 backdrop-blur-sm" onClick={() => setSidebarOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-64 animate-slide-in">{sidebar}</div>
-        </div>
+        <dialog
+          ref={mobileNavigation}
+          id="mobile-primary-navigation"
+          aria-label="Primary navigation"
+          onCancel={(event) => { event.preventDefault(); setSidebarOpen(false); }}
+          onKeyDown={trapDialogFocus}
+          className="fixed inset-0 m-0 h-dvh max-h-dvh w-screen max-w-none overflow-hidden border-0 bg-transparent p-0 text-white backdrop:bg-navy-900/60"
+        >
+          <div className="relative flex h-full w-full">
+            <div aria-hidden="true" className="absolute inset-0" onClick={() => setSidebarOpen(false)} />
+            <aside className="relative z-10 h-full w-64 animate-slide-in">{sidebar}</aside>
+          </div>
+        </dialog>
       )}
 
       {/* Main content */}
-      <div className="lg:pl-64">
+      <div className="min-w-0 lg:pl-64">
         {/* Top nav */}
-        <header className="sticky top-0 z-30 h-16 bg-white border-b border-slate-200 flex items-center px-4 lg:px-8 gap-4">
-          <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-navy-500 hover:bg-slate-100 p-2 rounded-lg">
+        <header className="sticky top-0 z-30 min-h-14 bg-white border-b border-slate-200 flex items-center px-workspace gap-3">
+          <button
+            ref={menuButton}
+            onClick={() => setSidebarOpen(true)}
+            aria-label="Open navigation"
+            aria-expanded={sidebarOpen}
+            aria-controls={sidebarOpen ? 'mobile-primary-navigation' : undefined}
+            className="lg:hidden text-navy-500 hover:bg-slate-100 p-2 rounded-lg"
+          >
             <Menu className="h-5 w-5" />
           </button>
 
           {/* Breadcrumb */}
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-slate-400">CampusOS</span>
-            <span className="text-slate-300">/</span>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="min-w-0 break-words font-semibold text-navy-500">{activeSchool?.name ?? 'CampusOS'}{isDemoWorkspace && <span className="ml-2 inline-block whitespace-nowrap text-xs font-normal text-slate-600">Fictional demo</span>}</span>
+            <span aria-hidden="true" className="text-slate-500">/</span>
             <span className="font-medium text-navy-500">{breadcrumb}</span>
           </div>
-
-          {/* Search (decorative for now) */}
-          <div className="ml-auto hidden md:flex items-center w-64 h-9 rounded-lg bg-slate-100 px-3 gap-2">
-            <Search className="h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search..."
-              className="flex-1 bg-transparent text-sm text-navy-500 placeholder:text-slate-400 focus:outline-none"
-            />
-          </div>
-
-          {/* Notifications */}
-          <button className="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors">
-            <Bell className="h-5 w-5" />
-            <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-error-400 ring-2 ring-white" />
-          </button>
 
           {/* Avatar */}
           <button
             onClick={handleSignOut}
-            className="flex items-center gap-2 p-1 pr-2 rounded-lg hover:bg-slate-100 transition-colors"
-            title="Click to sign out"
+            className="ml-auto flex items-center gap-2 p-1 pr-2 rounded-lg hover:bg-slate-100 transition-colors"
           >
+            <span className="sr-only">Sign out</span>
             <Avatar
               firstName={profile?.first_name ?? 'U'}
               lastName={profile?.last_name ?? ''}
@@ -241,7 +290,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page content */}
-        <main className="p-4 lg:p-8 max-w-7xl mx-auto">{children}</main>
+        <main className="mx-auto min-w-0 max-w-7xl px-workspace pb-10 pt-5 sm:pt-8">{children}</main>
       </div>
     </div>
   );

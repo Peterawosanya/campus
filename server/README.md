@@ -1,126 +1,60 @@
-# CampusOS Backend (Step 1 — local foundation)
+# CampusOS backend foundation
 
-Fastify + Drizzle + PostgreSQL 16 running in Docker. This replaces the
-Supabase backend while preserving the entire Milestones 1–3 database schema.
+CampusOS uses Node.js and Fastify for HTTP, PostgreSQL 16 for storage, and Drizzle to run SQL and track schema versions. Fastify now serves sign-in, school registration, sessions, dashboard data, academic workflows, and school announcements. The standalone academic workflow demo uses fictional data in the browser.
 
-## Layout
+## Run locally
 
-```
-server/
-  migrations/          Ported SQL (applied in filename order, once each)
-    0000_local_compat.sql        Local users table, roles, current_user_id()
-    0001_core_identity.sql       Schools, memberships, staff, audit logs
-    0002_m1_onboarding_and_roles.sql   Onboarding RPC, multi-role memberships
-    0003_school_operations.sql   Students, guardians, admissions, enrollment
-    0004_milestone3_academics.sql Terms, attendance, assessments, results
-  src/
-    db/index.ts        Connection pool + Drizzle + withUserContext (RLS bridge)
-    db/migrate.ts      Migration runner (npm run db:migrate)
-    db/schema.ts       Drizzle table definitions (placeholder for Step 2)
-    routes/health.ts   GET /api/health
-    server.ts          Fastify entry point
-docker-compose.yml     PostgreSQL 16 service
-```
-
-## Running locally on Windows PowerShell
-
-Prerequisites: Docker Desktop (running), Node.js 20+.
+Use Node.js 22 and Docker Compose. Start from the repository root in PowerShell.
 
 ```powershell
-# 0. One-time: version-control checkpoint (run in the project root)
-git init
-git add -A
-git commit -m "Checkpoint: Supabase-era state (Milestones 1-3)"
-
-# 1. Start PostgreSQL
-docker compose up -d
-docker compose ps          # wait for STATUS: healthy
-
-# 2. Configure the server
-Copy-Item .env.example server/.env
-# Default values work unchanged for local Docker.
-
-# 3. Install and migrate
+docker compose up -d db
+docker compose ps
+Copy-Item .env.example server/.env # First setup only
 cd server
-npm install
+npm ci
 npm run db:migrate
+npm start
+```
 
-# 4. Start the API (leave this window running)
-npm run dev
+The migration command compiles the server first. Run `npm run dev` from the repository root in a separate terminal to start the frontend. Its requests to `/api` go to Fastify on port 3001. No Supabase credentials are required for these workflows. Keep the API process running and check it from another terminal. Use `npm run dev` for watch mode on a local environment that supports tsx.
 
-# 5. In a SECOND PowerShell window, test health + database connectivity:
+```powershell
+Invoke-RestMethod http://127.0.0.1:3001/api/health/live
 Invoke-RestMethod http://127.0.0.1:3001/api/health
 ```
 
-### Expected output per command
+| Endpoint | What it answers |
+| --- | --- |
+| `GET /api/health/live` | Is Fastify running? Returns 200 even during a database outage. |
+| `GET /api/health` | Can the app reach PostgreSQL? A short `SELECT 1` returns 200 when connected or 503 when unavailable. |
 
-| Command | Success looks like |
-|---|---|
-| `docker compose up -d` | `Container campusos-db Started` (or Created/Healthy lines) |
-| `docker compose ps` | `campusos-db ... healthy` under STATUS |
-| `npm run db:migrate` | `+ 0000_local_compat.sql (applied)` … `+ 0004_milestone3_academics.sql (applied)` then `Migrations complete.` Re-running prints `= file (already applied)` for each. |
-| `npm run dev` | `{"level":30,...,"msg":"Server listening at http://127.0.0.1:3001"}` |
-| `Invoke-RestMethod .../health` | JSON with `status: ok`, `database: connected`, `latency_ms` |
+The Vite development server forwards relative `/api` requests to Fastify at `127.0.0.1:3001`. If you choose a different port, set `CAMPUS_API_TARGET` in the frontend environment. In a deployed environment, the hosting configuration must provide the equivalent routing.
 
-To reset the database: `docker compose down -v` (deletes local data), then
-`up -d` and migrate again.
+## How the parts fit together
 
-## How the three moving parts work (beginner notes)
+1. **Fastify receives requests.** Think of it as the reception desk. A request to `/api/health` asks it to check whether PostgreSQL can answer.
+2. **PostgreSQL keeps the permanent records.** The Docker volume keeps the local database across container restarts. The connection pool reuses connections and has timeouts so a broken connection does not leave a health request waiting indefinitely.
+3. **Migrations build the database layout.** Drizzle reads the SQL versions in `migrations/meta/_journal.json`, applies them in order, and records their versions and hashes in `drizzle.__drizzle_migrations`. A lock prevents concurrent migration runs. Running it again skips versions already recorded. Keep applied SQL versions immutable and add new versions in order.
+4. **CI checks each proposed change.** The frontend job installs dependencies and checks types, lint and build. The backend jobs each start an empty PostgreSQL 16 database, apply the baseline twice, and check the recorded versions, key tables, row security flags and API health.
 
-**docker-compose.yml** — a recipe file telling Docker: run PostgreSQL 16,
-name it `campusos-db`, keep data in a named volume so it survives restarts,
-expose port 5432, and report healthy once `pg_isready` succeeds. The
-credentials come from environment variables with safe local defaults.
+The journal tracks the ported SQL baseline. Drizzle table definitions can grow as endpoints are added. If the old `public.schema_migrations` ledger exists, the new runner stops before replaying anything. Use a fresh local database or plan a separate ledger reconciliation for data that must be retained.
 
-**The connection pool (`server/src/db/index.ts`)** — opening a database
-connection is slow, so the server keeps up to 10 connections open and reuses
-them. One caveat: a pooled connection is reused across requests, so any
-per-request state must be undone before it is handed to the next request.
-That is what `withUserContext` guarantees.
+## Verify the backend
 
-**The compatibility layer (`migrations/0000_local_compat.sql`)** — Supabase
-provided three things plain Postgres does not have: an `auth.users` table, an
-`auth.uid()` function, and the `anon`/`authenticated` roles. The compat file
-recreates all three: a plain `public.users` table (password hashing and login
-come in Step 2), a `current_user_id()` function that reads a per-transaction
-setting, and NOLOGIN roles so every `GRANT` and every `TO authenticated`
-policy in the ported schema applies unchanged.
+From `server/` run `npm run typecheck` and `npm test`. To include the PostgreSQL integration check, set `TEST_DATABASE_URL` to a **disposable, migrated database**. The suite checks the running API during an outage, verifies readiness with PostgreSQL available, and compares the migration ledger against the committed SQL files. To rehearse a clean rebuild, point `DATABASE_URL` and `TEST_DATABASE_URL` at another empty database and repeat the migration and tests.
 
-**The RLS bridge (`withUserContext`)** — Supabase enforced row security per
-web request. Locally, the server connects as the database owner, and Postgres
-exempts owners from RLS. So every authenticated request must run inside
-`withUserContext(userId, fn)`, which in ONE transaction:
+The default connection pool uses up to 10 PostgreSQL connections. For a local, single-connection PGlite demo, set `DATABASE_POOL_MAX=1`.
 
-1. stamps the user id into the `app.current_user_id` setting,
-2. switches the connection to the `authenticated` role (`SET LOCAL ROLE`),
-3. runs the handler's queries,
-4. commits — and both the setting and the role switch evaporate with the
-   transaction, so nothing leaks to the next request on that connection.
+The standard workspace rejects demo credentials and demo sessions. Register a new school at `/register` and return at `/login`. Serve the frontend and its `/api` routes on the same HTTPS origin in production. Registration currently creates a local account without email verification. Academic class setup, enrolments, staff assignments, attendance, assessments, results, and timetable use authenticated APIs with PostgreSQL row security. School announcements are visible to active school members and can be published by school administrators. The full student and guardian directories, admissions, private files, and settings still need migration.
 
-**The migration runner (`db/migrate.ts`)** — reads every `.sql` file in
-`server/migrations/` sorted by name (0000 before 0001, so the compat layer
-exists before anything references it), skips files already recorded in
-`schema_migrations`, and applies each new file inside its own transaction:
-if any statement fails, the whole file rolls back and the runner stops with a
-non-zero exit. Re-running is always safe.
+## Separate Cedarfield demo
 
-## Supabase dependencies: preserved vs. adapted
+Use a second local PostgreSQL database for the fictional school. Set `CAMPUS_DEMO_ONLY=true` on the demo API and seed command, then migrate and run `npm run db:seed-demo`. The demo API serves only demo accounts and disables school registration. Set `VITE_CAMPUS_DEMO_ONLY=true` on the frontend targeting that API to show the demo sign-in and classroom shortcut. Optionally set `VITE_CAMPUS_DEMO_URL` on the standard frontend and `VITE_CAMPUS_WORKSPACE_URL` on the demo frontend to link between them.
 
-| Supabase feature | Status locally |
-|---|---|
-| Tables, enums, constraints, composite `(school_id, id)` foreign keys, indexes, unique partial indexes | Preserved verbatim |
-| Validation/business-logic triggers and the 25 SQL functions (registration, admissions, results, attendance...) | Preserved verbatim, `auth.uid()` → `current_user_id()` |
-| RLS policies | All kept and active. Until Step 2, nothing sets the identity setting, so `current_user_id()` returns NULL and policies deny everything — the same as a logged-out Supabase request. |
-| RLS *enforcement path* | Adapted: RLS now fires because the server sets `SET LOCAL ROLE authenticated` per transaction (`withUserContext`). Never query with the bare pool for user-facing requests. |
-| Auth (login, password hashing, sessions) | NOT implemented (Step 2, per instructions) |
-| Signup trigger (`handle_new_user` on `auth.users`) | Removed; profile creation will move into the Step 2 registration endpoint's transaction |
-| Storage (`school-documents` bucket + 4 policies) | Removed; will be re-implemented as local-disk/S3 behind Fastify endpoints with the same school-scoped rules |
+## CampusOS platform console
 
-### Safety rules going forward
+The platform console at `/platform` uses the same sign-in system as the school workspace. School registration assigns school ownership. Platform access is granted separately by a database administrator. After the operator has an active account, run `npm run db:grant-platform -- operator@example.com` against the intended workspace database. The console lists registered schools, their type, registration date, and status. The demo includes a fictional platform operator.
 
-- Migration 0000's roles must never be dropped or made login-capable.
-- `SET LOCAL ROLE authenticated` is only safe because `authenticated` is
-  NOLOGIN — the server must already hold an owner connection to switch. Keep
-  it that way.
-- Any endpoint touching tenant data goes through `withUserContext`; a code
-  review checklist item for every new route.
+## Announcement assistant
+
+The assistant uses a local template by default. To enable AI drafting, configure `OPENAI_API_KEY` and `OPENAI_ANNOUNCEMENT_MODEL` in the server environment. The assistant sends the supplied announcement title, facts and audience to the [OpenAI Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create). School staff can edit a draft and transfer it to the noticeboard composer for review before publishing. The test suite exercises both the local template and a mocked provider response.
