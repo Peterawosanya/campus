@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { isDemoWorkspace } from '@/config/workspace';
+import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
 import { getNavItemsForRoles } from '@/config/navigation';
 import { Avatar } from '@/components/ui/Avatar';
@@ -53,13 +55,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const currentPath = location.pathname;
   const breadcrumb = (() => {
+    if (/^\/classes\/[^/]+\/map$/.test(currentPath)) return 'Classroom Map';
     const allItems = navSections.flatMap((s) => s.items);
     const current = allItems.find((i) => i.path === currentPath);
     return current?.label ?? 'Dashboard';
   })();
 
+  const { toast } = useToast();
   const handleSignOut = async () => {
-    await signOut();
+    const { error } = await signOut();
+    if (error) {
+      toast(error, 'error');
+      return;
+    }
     navigate('/');
   };
 
@@ -150,6 +158,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Navigation */}
       <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto scrollbar-thin px-3 py-4 space-y-4">
+        {isDemoWorkspace && <NavLink to="/demo/classroom" onClick={() => setSidebarOpen(false)} className="block rounded-control px-3 py-2 text-sm font-semibold text-white hover:bg-white/10">Demo Classroom Map</NavLink>}
         {navSections.map((section) => (
           <div key={section.label}>
             <p className="px-3 mb-2 text-2xs font-semibold uppercase tracking-wider text-navy-300">{section.label}</p>
@@ -258,7 +267,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
           {/* Breadcrumb */}
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
-            <span className="min-w-0 break-words font-semibold text-navy-500">{activeSchool?.name ?? 'CampusOS'}</span>
+            <span className="min-w-0 break-words font-semibold text-navy-500">{activeSchool?.name ?? 'CampusOS'}{isDemoWorkspace && <span className="ml-2 inline-block whitespace-nowrap text-xs font-normal text-slate-600">Fictional demo</span>}</span>
             <span aria-hidden="true" className="text-slate-500">/</span>
             <span className="font-medium text-navy-500">{breadcrumb}</span>
           </div>

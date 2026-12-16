@@ -199,3 +199,64 @@
     break-inside: avoid;
   }
 }
+
+@layer components {
+  .classroom-floor {
+    @apply bg-[#f4eee2] p-3 sm:p-5;
+    background-image: repeating-linear-gradient(0deg, transparent 0 25px, rgb(117 91 51 / 0.07) 26px 27px);
+  }
+
+  .classroom-board {
+    @apply mx-auto mb-3 w-fit border border-[#a47834] bg-navy-900 px-8 py-2 text-center font-display text-base text-white sm:mb-5;
+  }
+
+  .classroom-grid {
+    @apply grid gap-x-3 gap-y-5 px-1 pb-3 pt-2;
+    min-width: max-content;
+    grid-template-columns: repeat(var(--desk-columns), minmax(5.75rem, 1fr));
+  }
+
+  .classroom-desk {
+    @apply relative min-w-0 rounded-md border border-[#a58d67] bg-[#fffbf3] px-2 pb-2 pt-3 text-navy-500 transition-colors;
+    box-shadow: 0 3px 0 #d9c6a8;
+  }
+
+  .classroom-desk:not(:disabled):hover {
+    @apply border-primary-500 bg-primary-50;
+  }
+
+  .classroom-desk-empty {
+    @apply border-dashed bg-transparent text-slate-600 shadow-none;
+    box-shadow: none;
+  }
+
+  .classroom-desk.classroom-desk-selected {
+    @apply border-primary-700 bg-primary-500 text-white;
+    box-shadow: 0 3px 0 theme('colors.primary.700');
+  }
+
+  .classroom-aisle {
+    @apply ml-3 sm:ml-6;
+  }
+
+  .classroom-seat-label {
+    @apply absolute -top-2 left-1.5 rounded-sm bg-navy-900 px-1 font-mono text-[0.625rem] text-white;
+  }
+
+  .classroom-initials {
+    @apply mx-auto mb-1 flex size-7 items-center justify-center rounded-full bg-primary-100 text-[0.65rem] font-semibold text-primary-800;
+  }
+
+  .classroom-seat-preview {
+    @apply pointer-events-none absolute inset-x-0 bottom-0 z-10 hidden rounded-b-md bg-navy-900 px-1 py-1 text-[0.625rem] leading-tight text-white;
+  }
+
+  .classroom-desk:hover .classroom-seat-preview,
+  .classroom-desk:focus-visible .classroom-seat-preview {
+    @apply block;
+  }
+
+  .classroom-detail {
+    @apply border-t-2 border-t-[#a47834];
+  }
+}

@@ -36,6 +36,41 @@
       "when": 1760000000004,
       "tag": "0004_milestone3_academics",
       "breakpoints": false
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1760000000005,
+      "tag": "0005_node_auth",
+      "breakpoints": false
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1760000000006,
+      "tag": "0006_school_announcements",
+      "breakpoints": false
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1760000000007,
+      "tag": "0007_classroom_maps",
+      "breakpoints": false
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1760000000008,
+      "tag": "0008_fee_catalogue",
+      "breakpoints": false
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1760000000009,
+      "tag": "0009_platform_console",
+      "breakpoints": false
     }
   ]
 }

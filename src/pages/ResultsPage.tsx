@@ -10,7 +10,7 @@ import { Input, Select, Textarea } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
-import { supabase } from '@/lib/supabase';
+import { academicApi } from '@/lib/academic-api';
 
 type ResultStatus = 'draft' | 'submitted' | 'reviewed' | 'approved' | 'published';
 type ResultRow = { id: string; student_id: string; academic_session_id: string; term_id: string; class_section_id: string; subject_id: string; grading_scheme_id: string; weighted_score: number; grade: string; status: ResultStatus };
@@ -49,11 +49,11 @@ export function ResultsPage() {
     if (!activeSchool) return;
     setLoading(true);
     const [resultResult, termResult, sectionResult, schemeResult, commentResult] = await Promise.all([
-      supabase.from('term_results').select('id,student_id,academic_session_id,term_id,class_section_id,subject_id,grading_scheme_id,weighted_score,grade,status').eq('school_id', activeSchool.id).order('weighted_score', { ascending: false }),
-      supabase.from('academic_terms').select('id,name,academic_session_id').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
-      supabase.from('class_sections').select('id,name,academic_session_id,class_id').eq('school_id', activeSchool.id).order('name'),
-      supabase.from('grading_schemes').select('id,name,pass_mark,is_default').eq('school_id', activeSchool.id).order('name'),
-      supabase.from('report_card_comments').select('id,student_id,term_id,comment_type,comment').eq('school_id', activeSchool.id),
+      academicApi.from('term_results').select('id,student_id,academic_session_id,term_id,class_section_id,subject_id,grading_scheme_id,weighted_score,grade,status').eq('school_id', activeSchool.id).order('weighted_score', { ascending: false }),
+      academicApi.from('academic_terms').select('id,name,academic_session_id').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
+      academicApi.from('class_sections').select('id,name,academic_session_id,class_id').eq('school_id', activeSchool.id).order('name'),
+      academicApi.from('grading_schemes').select('id,name,pass_mark,is_default').eq('school_id', activeSchool.id).order('name'),
+      academicApi.from('report_card_comments').select('id,student_id,term_id,comment_type,comment').eq('school_id', activeSchool.id),
     ]);
     for (const result of [resultResult, termResult, sectionResult, schemeResult, commentResult]) if (result.error) toast(result.error.message, 'error');
     const rows = (resultResult.data ?? []) as ResultRow[];
@@ -62,14 +62,14 @@ export function ResultsPage() {
     const subjectIds = [...new Set(rows.map((item) => item.subject_id))];
     const classIds = [...new Set((sectionResult.data ?? []).map((item) => item.class_id))];
     const [studentResult, subjectResult, classResult] = await Promise.all([
-      studentIds.length ? supabase.from('students').select('id,student_id,first_name,last_name').eq('school_id', activeSchool.id).in('id', studentIds) : Promise.resolve({ data: [], error: null }),
-      subjectIds.length ? supabase.from('subjects').select('id,name').eq('school_id', activeSchool.id).in('id', subjectIds) : Promise.resolve({ data: [], error: null }),
-      classIds.length ? supabase.from('classes').select('id,name').eq('school_id', activeSchool.id).in('id', classIds) : Promise.resolve({ data: [], error: null }),
+      studentIds.length ? academicApi.from('students').select('id,student_id,first_name,last_name').eq('school_id', activeSchool.id).in('id', studentIds) : Promise.resolve({ data: [], error: null }),
+      subjectIds.length ? academicApi.from('subjects').select('id,name').eq('school_id', activeSchool.id).in('id', subjectIds) : Promise.resolve({ data: [], error: null }),
+      classIds.length ? academicApi.from('classes').select('id,name').eq('school_id', activeSchool.id).in('id', classIds) : Promise.resolve({ data: [], error: null }),
     ]);
     for (const result of [studentResult, subjectResult, classResult]) if (result.error) toast(result.error.message, 'error');
     const classNames = new Map((classResult.data ?? []).map((item) => [item.id, item.name]));
     setResults(rows);
-    const componentResult = resultIds.length ? await supabase.from('report_card_components')
+    const componentResult = resultIds.length ? await academicApi.from('report_card_components')
       .select('id,result_id,assessment_id,score,max_score,weighting,weighted_points')
       .eq('school_id', activeSchool.id).in('result_id', resultIds) : { data: [], error: null };
     if (componentResult.error) toast(componentResult.error.message, 'error');
@@ -100,29 +100,31 @@ export function ResultsPage() {
   const createScheme = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeSchool) return;
-    const form = new FormData(event.currentTarget);
-    const { error } = await supabase.from('grading_schemes').insert({
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const { error } = await academicApi.from('grading_schemes').insert({
       school_id: activeSchool.id, name: String(form.get('name')), pass_mark: Number(form.get('pass_mark')),
     });
     if (error) { toast(error.message, 'error'); return; }
-    toast('Grading scheme created.', 'success'); event.currentTarget.reset(); await load();
+    toast('Grading scheme created.', 'success'); formElement.reset(); await load();
   };
   const createBand = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeSchool || !schemeId) return;
-    const form = new FormData(event.currentTarget);
-    const { error } = await supabase.from('grading_bands').insert({
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const { error } = await academicApi.from('grading_bands').insert({
       school_id: activeSchool.id, grading_scheme_id: schemeId, grade: String(form.get('grade')),
       minimum_score: Number(form.get('minimum_score')), maximum_score: Number(form.get('maximum_score')),
       remark: String(form.get('remark') || '') || null,
     });
     if (error) { toast(error.message, 'error'); return; }
-    toast('Grade band saved.', 'success'); event.currentTarget.reset();
+    toast('Grade band saved.', 'success'); formElement.reset();
   };
   const compute = async () => {
     if (!activeSchool || !sectionId || !termId || !schemeId) { toast('Select a term, class section, and grading scheme.', 'error'); return; }
     setSaving(true);
-    const { data, error } = await supabase.rpc('compute_term_results', {
+    const { data, error } = await academicApi.rpc('compute_term_results', {
       p_school_id: activeSchool.id, p_term_id: termId, p_class_section_id: sectionId, p_grading_scheme_id: schemeId,
     });
     setSaving(false);
@@ -137,7 +139,7 @@ export function ResultsPage() {
     if (flow[currentIndex + 1] !== status) { toast('Results must advance one workflow stage at a time.', 'error'); return; }
     if (status === 'published' && !canPublish) { toast('Only school administrators can publish results.', 'error'); return; }
     setSaving(true);
-    const { error } = await supabase.rpc('transition_term_results', { p_result_ids: selectedIds, p_status: status, p_reason: null });
+    const { error } = await academicApi.rpc('transition_term_results', { p_result_ids: selectedIds, p_status: status, p_reason: null });
     setSaving(false);
     if (error) { toast(error.message, 'error'); return; }
     toast(`Results moved to ${status}.`, 'success'); setSelectedIds([]); await load();
@@ -145,21 +147,22 @@ export function ResultsPage() {
   const saveComment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeSchool || !selectedStudent || !termId) return;
-    const form = new FormData(event.currentTarget);
-    const { error } = await supabase.from('report_card_comments').upsert({
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const { error } = await academicApi.from('report_card_comments').upsert({
       school_id: activeSchool.id, student_id: selectedStudent, term_id: termId,
       comment_type: String(form.get('comment_type')), comment: String(form.get('comment')),
       author_user_id: profile?.id,
-    }, { onConflict: 'school_id,student_id,term_id,comment_type' });
+    });
     if (error) { toast(error.message, 'error'); return; }
-    toast('Report-card comment saved.', 'success'); event.currentTarget.reset(); await load();
+    toast('Report-card comment saved.', 'success'); formElement.reset(); await load();
   };
   const correctPublishedResult = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!correction) return;
     const form = new FormData(event.currentTarget);
     setSaving(true);
-    const { error } = await supabase.rpc('correct_published_result', {
+    const { error } = await academicApi.rpc('correct_published_result', {
       p_result_id: correction.id,
       p_weighted_score: Number(form.get('weighted_score')),
       p_reason: String(form.get('reason')),

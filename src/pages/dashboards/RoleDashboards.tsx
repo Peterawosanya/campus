@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { useAuth } from '@/context/AuthContext';
 import { formatDate } from '@/lib/utils';
 import { ROLE_LABELS } from '@/types';
-import { supabase } from '@/lib/supabase';
+import { campusRequest } from '@/lib/campus-api';
 import { useToast } from '@/components/ui/Toast';
 import {
   BookOpen,
@@ -157,49 +157,26 @@ export function BursarDashboard() {
 export function TeacherDashboard() {
   const { activeSchool, profile, user } = useAuth();
   const { toast } = useToast();
-  const [assignedClasses, setAssignedClasses] = useState<{ id: string; className: string; sectionName: string; subjectName: string }[]>([]);
+  const [assignedClasses, setAssignedClasses] = useState<{ id: string; sectionId: string; className: string; sectionName: string; subjectName: string }[]>([]);
   const [assignmentsLoading, setAssignmentsLoading] = useState(true);
 
   useEffect(() => {
     const schoolId = activeSchool?.id;
     if (!schoolId || !user) return;
-    let cancelled = false;
-    async function loadAssignments() {
-      const { data: assignmentRows, error: assignmentError } = await supabase
-        .from('teacher_assignments').select('id,class_section_id,subject_id')
-        .eq('school_id', schoolId);
-      if (assignmentError) toast(assignmentError.message, 'error');
-      const rows = assignmentRows ?? [];
-      const sectionIds = [...new Set(rows.map((row) => row.class_section_id))];
-      const subjectIds = [...new Set(rows.map((row) => row.subject_id).filter((id): id is string => Boolean(id)))];
-      const [sectionResult, subjectResult] = await Promise.all([
-        sectionIds.length ? supabase.from('class_sections').select('id,name,class_id').eq('school_id', schoolId).in('id', sectionIds) : Promise.resolve({ data: [], error: null }),
-        subjectIds.length ? supabase.from('subjects').select('id,name').eq('school_id', schoolId).in('id', subjectIds) : Promise.resolve({ data: [], error: null }),
-      ]);
-      if (sectionResult.error) toast(sectionResult.error.message, 'error');
-      if (subjectResult.error) toast(subjectResult.error.message, 'error');
-      const classIds = [...new Set((sectionResult.data ?? []).map((section) => section.class_id))];
-      const classResult = classIds.length
-        ? await supabase.from('classes').select('id,name').eq('school_id', schoolId).in('id', classIds)
-        : { data: [], error: null };
-      if (classResult.error) toast(classResult.error.message, 'error');
-      if (cancelled) return;
-      const sections = new Map((sectionResult.data ?? []).map((section) => [section.id, section]));
-      const subjects = new Map((subjectResult.data ?? []).map((subject) => [subject.id, subject.name]));
-      const classes = new Map((classResult.data ?? []).map((classItem) => [classItem.id, classItem.name]));
-      setAssignedClasses(rows.map((row) => {
-        const section = sections.get(row.class_section_id);
-        return {
-          id: row.id,
-          className: section ? classes.get(section.class_id) ?? 'Class' : 'Class',
-          sectionName: section?.name ?? '',
-          subjectName: row.subject_id ? subjects.get(row.subject_id) ?? 'Subject' : 'Class teacher',
-        };
-      }));
-      setAssignmentsLoading(false);
-    }
-    void loadAssignments();
-    return () => { cancelled = true; };
+    const controller = new AbortController();
+    setAssignmentsLoading(true);
+    setAssignedClasses([]);
+    campusRequest<typeof assignedClasses>('/schools/' + schoolId + '/teacher-assignments', undefined, controller.signal)
+      .then((rows) => {
+        if (!controller.signal.aborted) setAssignedClasses(rows);
+      })
+      .catch((error: Error) => {
+        if (!controller.signal.aborted) toast(error.message, 'error');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setAssignmentsLoading(false);
+      });
+    return () => controller.abort();
   }, [activeSchool, user, toast]);
 
   if (!activeSchool) return <NoSchool />;
@@ -213,7 +190,7 @@ export function TeacherDashboard() {
         <Card className="sm:col-span-2 lg:col-span-4">
           <h3 className="mb-3 text-base font-semibold text-navy-500">Assigned classes</h3>
           {assignmentsLoading ? <p className="text-sm text-slate-500">Loading assignments...</p> : assignedClasses.length ? (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{assignedClasses.map((item) => <div key={item.id} className="rounded-lg border border-slate-200 p-3"><p className="font-medium text-navy-500">{item.className} {item.sectionName}</p><p className="mt-1 text-sm text-slate-500">{item.subjectName}</p></div>)}</div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{assignedClasses.map((item) => <div key={item.id} className="rounded-lg border border-slate-200 p-3"><p className="font-medium text-navy-500">{item.className} {item.sectionName}</p><p className="mt-1 text-sm text-slate-500">{item.subjectName}</p><Link className="mt-2 inline-block text-sm font-semibold text-primary-700 underline" to={'/classes/' + item.sectionId + '/map'}>Classroom Map<span className="sr-only"> for {item.className} {item.sectionName}</span></Link></div>)}</div>
           ) : <p className="text-sm text-slate-500">No class assignments have been made yet.</p>}
         </Card>
         <ComingSoonCard title="Today's timetable" milestone="Milestone 3" icon={CalendarDays} />

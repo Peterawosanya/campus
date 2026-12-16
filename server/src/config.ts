@@ -22,5 +22,12 @@ export function readServerConfig(env = process.env) {
   if (!host.trim() || /\s/.test(host)) {
     throw new Error('HOST must be a hostname or IP address.');
   }
+  if (demoOnly(env) && !['127.0.0.1', 'localhost', '::1'].includes(host)) {
+    throw new Error('The Cedarfield demo must bind to a loopback host.');
+  }
   return { port, host, databaseUrl: readDatabaseUrl(env) };
+}
+
+export function demoOnly(env = process.env) {
+  return env.NODE_ENV !== 'production' && env.CAMPUS_DEMO_ONLY === 'true';
 }

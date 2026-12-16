@@ -7,7 +7,7 @@ import { EmptyState, LoadingSpinner } from '@/components/ui/EmptyState';
 import { Input, Select } from '@/components/ui/Input';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
-import { supabase } from '@/lib/supabase';
+import { academicApi } from '@/lib/academic-api';
 
 type Session = { id: string; name: string };
 type Term = { id: string; name: string; academic_session_id: string };
@@ -43,27 +43,27 @@ export function TimetablePage() {
     if (!activeSchool) return;
     setLoading(true);
     const [sessionResult, termResult, sectionResult, subjectResult, staffResult, roomResult, periodResult, entryResult, daysResult, holidayResult] = await Promise.all([
-      supabase.from('academic_sessions').select('id,name').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
-      supabase.from('academic_terms').select('id,name,academic_session_id').eq('school_id', activeSchool.id).order('starts_on'),
-      supabase.from('class_sections').select('id,name,class_id,academic_session_id').eq('school_id', activeSchool.id).eq('status', 'active').order('name'),
-      supabase.from('subjects').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
-      supabase.from('staff_profiles').select('id,full_name').eq('school_id', activeSchool.id).eq('status', 'active').order('full_name'),
-      supabase.from('school_classrooms').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
-      supabase.from('timetable_periods').select('id,name,starts_at,ends_at,is_break').eq('school_id', activeSchool.id).order('sort_order'),
-      supabase.from('timetable_entries').select('id,term_id,class_section_id,subject_id,teacher_profile_id,classroom_id,day_of_week,starts_at,ends_at').eq('school_id', activeSchool.id),
-      supabase.from('school_days').select('day_of_week,is_school_day').eq('school_id', activeSchool.id),
-      supabase.from('school_holidays').select('id,name,starts_on,ends_on').eq('school_id', activeSchool.id).order('starts_on'),
+      academicApi.from('academic_sessions').select('id,name').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
+      academicApi.from('academic_terms').select('id,name,academic_session_id').eq('school_id', activeSchool.id).order('starts_on'),
+      academicApi.from('class_sections').select('id,name,class_id,academic_session_id').eq('school_id', activeSchool.id).eq('status', 'active').order('name'),
+      academicApi.from('subjects').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
+      academicApi.from('staff_profiles').select('id,full_name').eq('school_id', activeSchool.id).eq('status', 'active').order('full_name'),
+      academicApi.from('school_classrooms').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
+      academicApi.from('timetable_periods').select('id,name,starts_at,ends_at,is_break').eq('school_id', activeSchool.id).order('sort_order'),
+      academicApi.from('timetable_entries').select('id,term_id,class_section_id,subject_id,teacher_profile_id,classroom_id,day_of_week,starts_at,ends_at').eq('school_id', activeSchool.id),
+      academicApi.from('school_days').select('day_of_week,is_school_day').eq('school_id', activeSchool.id),
+      academicApi.from('school_holidays').select('id,name,starts_on,ends_on').eq('school_id', activeSchool.id).order('starts_on'),
     ]);
     for (const result of [sessionResult, termResult, sectionResult, subjectResult, staffResult, roomResult, periodResult, entryResult, daysResult, holidayResult]) {
       if (result.error) toast(result.error.message, 'error');
     }
     const classIds = [...new Set((sectionResult.data ?? []).map((item) => item.class_id))];
-    const classResult = classIds.length ? await supabase.from('classes').select('id,name').eq('school_id', activeSchool.id).in('id', classIds) : { data: [], error: null };
+    const classResult = classIds.length ? await academicApi.from('classes').select('id,name').eq('school_id', activeSchool.id).in('id', classIds) : { data: [], error: null };
     if (classResult.error) toast(classResult.error.message, 'error');
     const classNames = new Map((classResult.data ?? []).map((item) => [item.id, item.name]));
     setSessions((sessionResult.data ?? []) as Session[]);
     setTerms((termResult.data ?? []) as Term[]);
-    setSections((sectionResult.data ?? []).map((item) => ({ ...item, class_name: classNames.get(item.class_id) ?? 'Class' })));
+    setSections((sectionResult.data ?? []).map((item) => ({ id: item.id, name: item.name, class_id: item.class_id, academic_session_id: item.academic_session_id, class_name: classNames.get(item.class_id) ?? 'Class' })));
     setSubjects((subjectResult.data ?? []) as Subject[]);
     setStaff((staffResult.data ?? []) as Staff[]);
     setRooms((roomResult.data ?? []) as Room[]);
@@ -86,50 +86,54 @@ export function TimetablePage() {
   const createPeriod = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeSchool) return;
-    const form = new FormData(event.currentTarget);
-    const { error } = await supabase.from('timetable_periods').insert({
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const { error } = await academicApi.from('timetable_periods').insert({
       school_id: activeSchool.id, name: String(form.get('name')), starts_at: String(form.get('starts_at')),
       ends_at: String(form.get('ends_at')), sort_order: Number(form.get('sort_order') || 0),
       is_break: form.get('is_break') === 'on',
     });
     if (error) { toast(error.message, 'error'); return; }
-    toast('Timetable period saved.', 'success'); event.currentTarget.reset(); await load();
+    toast('Timetable period saved.', 'success'); formElement.reset(); await load();
   };
   const createRoom = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeSchool) return;
-    const form = new FormData(event.currentTarget);
-    const { error } = await supabase.from('school_classrooms').insert({
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const { error } = await academicApi.from('school_classrooms').insert({
       school_id: activeSchool.id, name: String(form.get('name')), capacity: form.get('capacity') ? Number(form.get('capacity')) : null,
     });
     if (error) { toast(error.message, 'error'); return; }
-    toast('Classroom added.', 'success'); event.currentTarget.reset(); await load();
+    toast('Classroom added.', 'success'); formElement.reset(); await load();
   };
   const createHoliday = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeSchool) return;
-    const form = new FormData(event.currentTarget);
-    const { error } = await supabase.from('school_holidays').insert({
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const { error } = await academicApi.from('school_holidays').insert({
       school_id: activeSchool.id, name: String(form.get('name')),
       starts_on: String(form.get('starts_on')), ends_on: String(form.get('ends_on')),
     });
     if (error) { toast(error.message, 'error'); return; }
-    toast('School holiday added. Attendance is disabled on those dates.', 'success'); event.currentTarget.reset(); await load();
+    toast('School holiday added. Attendance is disabled on those dates.', 'success'); formElement.reset(); await load();
   };
   const removeHoliday = async (id: string) => {
-    if (!window.confirm('Remove this school holiday?')) return;
-    const { error } = await supabase.from('school_holidays').delete().eq('id', id);
+    if (!activeSchool || !window.confirm('Remove this school holiday?')) return;
+    const { error } = await academicApi.from('school_holidays').remove(activeSchool.id, id);
     if (error) { toast(error.message, 'error'); return; }
     toast('School holiday removed.', 'success'); await load();
   };
   const createEntry = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeSchool || !selectedSection) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const period = periods.find((item) => item.id === form.get('period_id'));
     if (!period || period.is_break) { toast('Choose a teaching period, not a break.', 'error'); return; }
     setSaving(true);
-    const { error } = await supabase.from('timetable_entries').insert({
+    const { error } = await academicApi.from('timetable_entries').insert({
       school_id: activeSchool.id,
       academic_session_id: selectedSection.academic_session_id,
       term_id: String(form.get('term_id')),
@@ -143,18 +147,18 @@ export function TimetablePage() {
     });
     setSaving(false);
     if (error) { toast(error.message, 'error'); return; }
-    toast('Timetable lesson added.', 'success'); event.currentTarget.reset(); await load();
+    toast('Timetable lesson added.', 'success'); formElement.reset(); await load();
   };
   const removeEntry = async (id: string) => {
-    if (!window.confirm('Remove this timetable lesson?')) return;
-    const { error } = await supabase.from('timetable_entries').delete().eq('id', id);
+    if (!activeSchool || !window.confirm('Remove this timetable lesson?')) return;
+    const { error } = await academicApi.from('timetable_entries').remove(activeSchool.id, id);
     if (error) { toast(error.message, 'error'); return; }
     toast('Lesson removed.', 'success'); await load();
   };
   const toggleSchoolDay = async (day: number) => {
     if (!activeSchool || !canManage) return;
     const is_school_day = !activeDays.includes(day);
-    const { error } = await supabase.from('school_days').upsert({ school_id: activeSchool.id, day_of_week: day, is_school_day });
+    const { error } = await academicApi.from('school_days').upsert({ school_id: activeSchool.id, day_of_week: day, is_school_day });
     if (error) { toast(error.message, 'error'); return; }
     setActiveDays((current) => is_school_day ? [...current, day] : current.filter((value) => value !== day));
   };

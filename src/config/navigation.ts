@@ -1,3 +1,4 @@
+import { FINANCE_ROLES, MANAGEMENT_ROLES, ROLE_PRIORITY } from './permissions';
 import type { SchoolRole } from '@/types';
 import {
   LayoutDashboard,
@@ -67,10 +68,10 @@ export const navSections: NavSection[] = [
         roles: ['platform_admin', 'school_owner', 'school_admin'],
       },
       {
-        label: 'Schools',
+        label: 'Platform schools',
         path: '/schools',
         icon: School,
-        roles: ['platform_admin', 'school_owner'],
+        roles: ['platform_admin'],
       },
       {
         label: 'Admissions',
@@ -136,10 +137,10 @@ export const navSections: NavSection[] = [
     label: 'Finance',
     items: [
       {
-        label: 'Fees & Invoices',
+        label: 'Fee catalogue',
         path: '/finance',
         icon: DollarSign,
-        roles: ['platform_admin', 'school_owner', 'school_admin', 'bursar'],
+        roles: FINANCE_ROLES,
       },
     ],
   },
@@ -150,7 +151,7 @@ export const navSections: NavSection[] = [
         label: 'Announcements',
         path: '/announcements',
         icon: MessageSquare,
-        roles: ['platform_admin', 'school_owner', 'school_admin', 'teacher', 'parent', 'student'],
+        roles: ROLE_PRIORITY,
       },
     ],
   },
@@ -158,11 +159,10 @@ export const navSections: NavSection[] = [
     label: 'Intelligence',
     items: [
       {
-        label: 'AI Assistant',
+        label: 'Announcement assistant',
         path: '/ai',
         icon: Sparkles,
-        roles: ['platform_admin', 'school_owner', 'school_admin', 'academic_admin', 'teacher'],
-        badge: 'New',
+        roles: MANAGEMENT_ROLES,
       },
     ],
   },

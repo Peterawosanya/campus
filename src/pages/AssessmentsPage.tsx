@@ -9,7 +9,7 @@ import { EmptyState, LoadingSpinner } from '@/components/ui/EmptyState';
 import { Input, Select } from '@/components/ui/Input';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
-import { supabase } from '@/lib/supabase';
+import { academicApi } from '@/lib/academic-api';
 
 type Session = { id: string; name: string };
 type Term = { id: string; name: string; academic_session_id: string; starts_on: string; ends_on: string };
@@ -44,18 +44,18 @@ export function AssessmentsPage() {
     if (!activeSchool) return;
     setLoading(true);
     const [sessionResult, termResult, sectionResult, typeResult, assessmentResult] = await Promise.all([
-      supabase.from('academic_sessions').select('id,name').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
-      supabase.from('academic_terms').select('id,name,academic_session_id,starts_on,ends_on').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
-      supabase.from('class_sections').select('id,name,class_id,academic_session_id').eq('school_id', activeSchool.id).eq('status', 'active').order('name'),
-      supabase.from('assessment_types').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
-      supabase.from('assessments').select('id,name,term_id,academic_session_id,class_section_id,subject_id,assessment_type_id,max_score,weighting,status').eq('school_id', activeSchool.id).order('created_at', { ascending: false }),
+      academicApi.from('academic_sessions').select('id,name').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
+      academicApi.from('academic_terms').select('id,name,academic_session_id,starts_on,ends_on').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
+      academicApi.from('class_sections').select('id,name,class_id,academic_session_id').eq('school_id', activeSchool.id).eq('status', 'active').order('name'),
+      academicApi.from('assessment_types').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
+      academicApi.from('assessments').select('id,name,term_id,academic_session_id,class_section_id,subject_id,assessment_type_id,max_score,weighting,status').eq('school_id', activeSchool.id).order('created_at', { ascending: false }),
     ]);
     for (const result of [sessionResult, termResult, sectionResult, typeResult, assessmentResult]) if (result.error) toast(result.error.message, 'error');
     const classIds = [...new Set((sectionResult.data ?? []).map((item) => item.class_id))];
-    const classResult = classIds.length ? await supabase.from('classes').select('id,name').eq('school_id', activeSchool.id).in('id', classIds) : { data: [], error: null };
+    const classResult = classIds.length ? await academicApi.from('classes').select('id,name').eq('school_id', activeSchool.id).in('id', classIds) : { data: [], error: null };
     if (classResult.error) toast(classResult.error.message, 'error');
     const classNames = new Map((classResult.data ?? []).map((item) => [item.id, item.name]));
-    const sectionOptions = (sectionResult.data ?? []).map((item) => ({ ...item, class_name: classNames.get(item.class_id) ?? 'Class' }));
+    const sectionOptions = (sectionResult.data ?? []).map((item) => ({ id: item.id, name: item.name, class_id: item.class_id, academic_session_id: item.academic_session_id, class_name: classNames.get(item.class_id) ?? 'Class' }));
     setSessions((sessionResult.data ?? []) as Session[]);
     setTerms((termResult.data ?? []) as Term[]);
     setSections(sectionOptions);
@@ -78,10 +78,10 @@ export function AssessmentsPage() {
     async function loadScoreRoster() {
       if (!activeSchool || !activeAssessment) { setRoster([]); setScores({}); setScoreStatuses({}); return; }
       const [enrollmentResult, scoreResult] = await Promise.all([
-        supabase.from('enrollments').select('student_id,students!inner(id,student_id,first_name,last_name)')
+        academicApi.from('enrollments').select('student_id,students!inner(id,student_id,first_name,last_name)')
           .eq('school_id', activeSchool.id).eq('class_section_id', activeAssessment.class_section_id)
           .eq('academic_session_id', activeAssessment.academic_session_id).eq('status', 'active'),
-        supabase.from('assessment_scores').select('student_id,score,status').eq('school_id', activeSchool.id).eq('assessment_id', activeAssessment.id),
+        academicApi.from('assessment_scores').select('student_id,score,status').eq('school_id', activeSchool.id).eq('assessment_id', activeAssessment.id),
       ]);
       if (enrollmentResult.error) toast(enrollmentResult.error.message, 'error');
       if (scoreResult.error) toast(scoreResult.error.message, 'error');
@@ -104,11 +104,11 @@ export function AssessmentsPage() {
     let cancelled = false;
     async function loadSubjects() {
       if (!activeSchool || !selectedSectionInfo) { setSubjects([]); return; }
-      const { data: mappings, error } = await supabase.from('class_subjects').select('subject_id')
+      const { data: mappings, error } = await academicApi.from('class_subjects').select('subject_id')
         .eq('school_id', activeSchool.id).eq('class_id', selectedSectionInfo.class_id);
       if (error) toast(error.message, 'error');
       const ids = [...new Set((mappings ?? []).map((item) => item.subject_id))];
-      const result = ids.length ? await supabase.from('subjects').select('id,name').eq('school_id', activeSchool.id).in('id', ids) : { data: [], error: null };
+      const result = ids.length ? await academicApi.from('subjects').select('id,name').eq('school_id', activeSchool.id).in('id', ids) : { data: [], error: null };
       if (result.error) toast(result.error.message, 'error');
       if (!cancelled) setSubjects((result.data ?? []) as Subject[]);
     }
@@ -119,28 +119,31 @@ export function AssessmentsPage() {
   const createTerm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeSchool || !canManage) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const sessionId = String(form.get('session_id'));
-    const { error } = await supabase.from('academic_terms').insert({
+    const { error } = await academicApi.from('academic_terms').insert({
       school_id: activeSchool.id, academic_session_id: sessionId, name: String(form.get('name')),
       starts_on: String(form.get('starts_on')), ends_on: String(form.get('ends_on')),
     });
     if (error) { toast(error.message, 'error'); return; }
-    toast('Academic term created.', 'success'); event.currentTarget.reset(); await load();
+    toast('Academic term created.', 'success'); formElement.reset(); await load();
   };
   const createType = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeSchool || !canManage) return;
-    const form = new FormData(event.currentTarget);
-    const { error } = await supabase.from('assessment_types').insert({ school_id: activeSchool.id, name: String(form.get('name')) });
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const { error } = await academicApi.from('assessment_types').insert({ school_id: activeSchool.id, name: String(form.get('name')) });
     if (error) { toast(error.message, 'error'); return; }
-    toast('Assessment type added.', 'success'); event.currentTarget.reset(); await load();
+    toast('Assessment type added.', 'success'); formElement.reset(); await load();
   };
   const createAssessment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!activeSchool || !canManage || !selectedSectionInfo) return;
-    const form = new FormData(event.currentTarget);
-    const { error } = await supabase.from('assessments').insert({
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const { error } = await academicApi.from('assessments').insert({
       school_id: activeSchool.id, academic_session_id: selectedSectionInfo.academic_session_id,
       class_section_id: selectedSection, term_id: String(form.get('term_id')), subject_id: String(form.get('subject_id')),
       assessment_type_id: String(form.get('assessment_type_id')), name: String(form.get('name')),
@@ -148,7 +151,7 @@ export function AssessmentsPage() {
       starts_on: form.get('starts_on') || null, ends_on: form.get('ends_on') || null,
     });
     if (error) { toast(error.message, 'error'); return; }
-    toast('Assessment configured. Weightings are validated when results are computed.', 'success'); event.currentTarget.reset(); await load();
+    toast('Assessment configured. Weightings are validated when results are computed.', 'success'); formElement.reset(); await load();
   };
   const saveScores = async (submit: boolean) => {
     if (!activeAssessment || !activeSchool) return;
@@ -168,7 +171,7 @@ export function AssessmentsPage() {
     }
     setScoreError(null);
     setSaving(true);
-    const { error } = await supabase.rpc('save_assessment_scores', {
+    const { error } = await academicApi.rpc('save_assessment_scores', {
       p_assessment_id: activeAssessment.id,
       p_submit: submit,
       p_scores: roster.map((student) => ({ student_id: student.id, score: scores[student.id]?.trim() ? Number(scores[student.id]) : null })),
@@ -181,7 +184,7 @@ export function AssessmentsPage() {
   const reviewScores = async (approve: boolean) => {
     if (!activeAssessment) return;
     setSaving(true);
-    const { error } = await supabase.rpc('review_assessment_scores', { p_assessment_id: activeAssessment.id, p_approve: approve });
+    const { error } = await academicApi.rpc('review_assessment_scores', { p_assessment_id: activeAssessment.id, p_approve: approve });
     setSaving(false);
     if (error) { toast(error.message, 'error'); return; }
     toast(approve ? 'Reviewed scores approved for result computation.' : 'Scores reviewed and ready for approval.', 'success');

@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Avatar } from '@/components/ui/Avatar';
 import { SkeletonCard, EmptyState } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
-import { supabase } from '@/lib/supabase';
+import { campusRequest } from '@/lib/campus-api';
 import { formatDate, timeAgo, cn } from '@/lib/utils';
 import {
   Users,
@@ -28,7 +28,6 @@ interface DashboardStats {
   classCount: number;
   staffCount: number;
   pendingAdmissions: number;
-  auditCount: number;
 }
 
 interface ActivityItem {
@@ -95,71 +94,24 @@ export function AdminDashboard() {
 
   useEffect(() => {
     if (!activeSchool) return;
-    let cancelled = false;
-
-    async function loadDashboard() {
-      if (!activeSchool) return;
-      setLoading(true);
-
-      const [staffRes, membershipsRes, auditRes, studentRes, classRes, admissionRes] = await Promise.all([
-        supabase
-          .from('staff_profiles')
-          .select('id, user_id, full_name, designation, created_at', { count: 'exact' })
-          .eq('school_id', activeSchool.id)
-          .eq('status', 'active')
-          .order('created_at', { ascending: false })
-          .limit(5),
-        supabase
-          .from('school_memberships')
-          .select('role, user_id', { count: 'exact' })
-          .eq('school_id', activeSchool.id)
-          .eq('is_active', true),
-        supabase
-          .from('audit_logs')
-          .select('id, action, entity_type, created_at, actor_user_id')
-          .eq('school_id', activeSchool.id)
-          .order('created_at', { ascending: false })
-          .limit(8),
-        supabase.from('students').select('id', { count: 'exact', head: true }).eq('school_id', activeSchool.id),
-        supabase.from('classes').select('id', { count: 'exact', head: true }).eq('school_id', activeSchool.id),
-        supabase.from('admissions').select('id', { count: 'exact', head: true }).eq('school_id', activeSchool.id).eq('status', 'pending'),
-      ]);
-
-      if (cancelled) return;
-      for (const result of [staffRes, membershipsRes, auditRes, studentRes, classRes, admissionRes]) {
-        if (result.error) toast(result.error.message, 'error');
-      }
-
-      const activeStaffUserIds = new Set((staffRes.data ?? []).map((staff) => staff.user_id).filter((id): id is string => Boolean(id)));
-      const teacherCount = (membershipsRes.data ?? []).filter((m) => m.role === 'teacher' && activeStaffUserIds.has(m.user_id)).length;
-      const totalMembers = membershipsRes.count ?? 0;
-
-      setStats({
-        totalStudents: studentRes.count ?? 0,
-        activeTeachers: teacherCount,
-        classCount: classRes.count ?? 0,
-        staffCount: totalMembers,
-        pendingAdmissions: admissionRes.count ?? 0,
-        auditCount: auditRes.count ?? 0,
-      });
-
-      const activityRows = (auditRes.data ?? []) as Omit<ActivityItem, 'profiles'>[];
-      const actorIds = [...new Set(activityRows.map((item) => item.actor_user_id).filter((id): id is string => Boolean(id)))];
-      const actorResult = actorIds.length
-        ? await supabase.from('user_profiles').select('id,first_name,last_name').in('id', actorIds)
-        : { data: [], error: null };
-      if (actorResult.error) toast(actorResult.error.message, 'error');
-      const actors = new Map((actorResult.data ?? []).map((actor) => [actor.id, actor]));
-      setActivities(activityRows.map((item) => ({
-        ...item,
-        profiles: item.actor_user_id ? actors.get(item.actor_user_id) ?? null : null,
-      })));
-      setStaffList((staffRes.data as typeof staffList) ?? []);
-      setLoading(false);
-    }
-
-    loadDashboard();
-    return () => { cancelled = true; };
+    const controller = new AbortController();
+    setLoading(true);
+    setStats(null);
+    setActivities([]);
+    setStaffList([]);
+    campusRequest<{ stats: DashboardStats; activities: ActivityItem[]; staff: typeof staffList }>(
+      '/schools/' + activeSchool.id + '/dashboard', undefined, controller.signal,
+    ).then((dashboard) => {
+      if (controller.signal.aborted) return;
+      setStats(dashboard.stats);
+      setActivities(dashboard.activities);
+      setStaffList(dashboard.staff);
+    }).catch((error: Error) => {
+      if (!controller.signal.aborted) toast(error.message, 'error');
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
   }, [activeSchool, toast]);
 
   if (!activeSchool) {

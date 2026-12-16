@@ -104,3 +104,18 @@ See [the backend guide](server/README.md) for commands and an explanation of Fas
 Local checks passed on two separate empty PostgreSQL 16.16 databases. Each applied all five SQL versions and reran without duplicate ledger entries. The API passed readiness, outage, and transaction identity checks. The Vite proxy forwarded both health endpoints. Clean installs, frontend typecheck and lint, and frontend and backend builds passed locally. Lint retained three existing warnings. GitHub-hosted CI has yet to run.
 
 The next product milestone is school sign-in and persistent class import through the Node API. Before any tenant data flows through the API, verify authorization, the restricted database role, and isolation between schools and classes.
+
+
+### Milestone 4: Classroom Map
+
+**Outcome.** A teacher opens an assigned class and sees its saved seating layout and current roster. The same class view is reachable from class management and, once available, from the student directory. This is a signed-in CampusOS feature.
+
+**Interaction.** Show a top-down layout with a labelled front of room, rows, aisles, empty seats, and an unseated list. Hover or keyboard focus shows a pupil's name, seat and attendance. Click, tap, or press Enter to open a pupil panel with the selected term's available attendance, latest approved results, and recorded activities. Use the shared CampusOS colors, restrained animation, and a searchable roster view on phones and as a keyboard-accessible alternative. Use text alongside status colors and honor reduced motion.
+
+**Delivery.** Start with editable rows of desks and a select-seat/assign-pupil interaction that works with keyboard, mouse, and touch. Add drag and drop only as a shortcut. Store layouts and seat assignments in PostgreSQL by school, class section and academic session. Load the roster from active enrollments and use Fastify to validate every read and write against school membership and class assignment. Reject duplicate pupil or seat assignments and keep saves transactional. An authorized teacher or admin can edit the layout. A pupil who leaves the roster should no longer appear as seated.
+
+**Data boundaries.** Reuse class enrollment, attendance and authorized result data. Display an explicit unavailable state for missing data. Finance is a later integration. Only finance-authorized roles may receive fee balances from the API or view them inside the detail panel after Finance is connected. Fees never appear on desks, hover previews, or teacher roster responses. The teacher sees only pupils in classes and subjects they are authorized to access.
+
+**Acceptance.** Open an assigned class from the teacher workspace, assign and move pupils, reload and see the saved positions, and open a pupil by mouse, keyboard and phone. Verify stale enrollments and duplicate assignments are handled, and test that teachers cannot read or edit another class or school or receive fee data without permission. Exercise empty, unseated, and larger rosters with both Map and List views.
+
+**First implementation.** The teacher dashboard and class sections link to the map. A teacher can configure rows and columns, assign or move enrolled pupils, or clear seats. Saving uses a revision check so edits based on an older layout cannot overwrite a newer one. Map and searchable List views open a pupil panel with attendance activity and approved or published results in subjects the current staff member may access. The map uses PostgreSQL migration `0007_classroom_maps` and the signed-in Fastify API. The student directory and finance links remain follow-up work as those modules are brought online. The initial editor uses select-and-assign controls on mouse, keyboard and touch.

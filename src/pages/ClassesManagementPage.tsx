@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { PageHeading } from '@/components/ui/PageHeading';
 import { TableScroll } from '@/components/ui/TableScroll';
 import { BookOpen, Plus } from 'lucide-react';
@@ -9,7 +10,7 @@ import { Input, Select, Textarea } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/context/AuthContext';
-import { supabase } from '@/lib/supabase';
+import { academicApi } from '@/lib/academic-api';
 
 type Session = { id: string; name: string; starts_on: string; ends_on: string; is_current: boolean };
 type Grade = { id: string; name: string; academic_level: string; sort_order: number };
@@ -39,14 +40,14 @@ export function ClassesManagementPage() {
     if (!activeSchool) return;
     setLoading(true);
     const [sessionResult, gradeResult, classResult, sectionResult, subjectResult, staffResult, campusResult, classSubjectResult] = await Promise.all([
-      supabase.from('academic_sessions').select('id,name,starts_on,ends_on,is_current').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
-      supabase.from('grade_levels').select('id,name,academic_level,sort_order').eq('school_id', activeSchool.id).eq('is_active', true).order('sort_order'),
-      supabase.from('classes').select('id,name,grade_level_id,academic_session_id,campus_id,status').eq('school_id', activeSchool.id).order('name'),
-      supabase.from('class_sections').select('id,class_id,name,classroom,capacity,status').eq('school_id', activeSchool.id).order('name'),
-      supabase.from('subjects').select('id,name,code,academic_level,description,is_active').eq('school_id', activeSchool.id).order('name'),
-      supabase.from('staff_profiles').select('id,full_name').eq('school_id', activeSchool.id).eq('status', 'active').order('full_name'),
-      supabase.from('campuses').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
-      supabase.from('class_subjects').select('class_id,subject_id').eq('school_id', activeSchool.id),
+      academicApi.from('academic_sessions').select('id,name,starts_on,ends_on,is_current').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
+      academicApi.from('grade_levels').select('id,name,academic_level,sort_order').eq('school_id', activeSchool.id).eq('is_active', true).order('sort_order'),
+      academicApi.from('classes').select('id,name,grade_level_id,academic_session_id,campus_id,status').eq('school_id', activeSchool.id).order('name'),
+      academicApi.from('class_sections').select('id,class_id,name,classroom,capacity,status').eq('school_id', activeSchool.id).order('name'),
+      academicApi.from('subjects').select('id,name,code,academic_level,description,is_active').eq('school_id', activeSchool.id).order('name'),
+      academicApi.from('staff_profiles').select('id,full_name').eq('school_id', activeSchool.id).eq('status', 'active').order('full_name'),
+      academicApi.from('campuses').select('id,name').eq('school_id', activeSchool.id).eq('is_active', true).order('name'),
+      academicApi.from('class_subjects').select('class_id,subject_id').eq('school_id', activeSchool.id),
     ]);
     for (const result of [sessionResult, gradeResult, classResult, sectionResult, subjectResult, staffResult, campusResult, classSubjectResult]) {
       if (result.error) toast(result.error.message, 'error');
@@ -75,6 +76,7 @@ export function ClassesManagementPage() {
     if (table === 'classes' || table === 'class_sections') record.status = String(values.status || 'active');
     if (table === 'grade_levels') record.sort_order = Number(values.sort_order || 0);
     if (table === 'class_sections') {
+      record.academic_session_id = classes.find((item) => item.id === values.class_id)?.academic_session_id;
       record.capacity = values.capacity ? Number(values.capacity) : null;
       record.class_teacher_id = values.class_teacher_id || null;
     }
@@ -86,7 +88,7 @@ export function ClassesManagementPage() {
       record.is_active = values.is_active === 'on';
     }
     setSaving(true);
-    const { error } = await supabase.from(table).insert(record);
+    const { error } = await academicApi.from(table).insert(record);
     setSaving(false);
     if (error) { toast(error.message, 'error'); return; }
     toast(successMessage, 'success');
@@ -99,13 +101,14 @@ export function ClassesManagementPage() {
     if (!activeSchool) return;
     const values = Object.fromEntries(new FormData(event.currentTarget).entries());
     setSaving(true);
-    const { error } = await supabase.from('class_subjects').insert({
+    const { error } = await academicApi.from('class_subjects').insert({
       school_id: activeSchool.id, class_id: values.class_id, subject_id: values.subject_id,
     });
     setSaving(false);
     if (error) { toast(error.message, 'error'); return; }
     toast('Subject assigned to class.', 'success');
     setModal(null);
+    await load();
   };
 
   const gradeName = (id: string) => grades.find((item) => item.id === id)?.name ?? 'Unknown level';
@@ -126,7 +129,9 @@ export function ClassesManagementPage() {
             {grades.length ? <div className="flex flex-wrap gap-2">{grades.map((grade) => <span className="rounded-full bg-slate-100 px-3 py-1 text-sm text-navy-500" key={grade.id}>{grade.name} <span className="text-xs text-slate-400">{grade.academic_level}</span></span>)}</div> : <EmptyState title="No grade levels configured" description="The school administrator can create levels in the grade-level catalogue." />}</Card>
           </div>
           <Card><div className="flex flex-wrap items-center justify-between gap-3"><CardHeader title="Classes & sections" description="Class sections are tied to an academic session." /><Button variant="outline" onClick={() => setModal('section')}>Add class section</Button></div>
-            {classes.length ? <TableScroll label="Classes and sections"><table className="workspace-table min-w-[800px]"><thead><tr className="border-b text-left text-xs uppercase text-slate-500">{['Class', 'Level', 'Session', 'Campus', 'Sections', 'Subjects', 'Status'].map((item) => <th key={item} scope="col">{item}</th>)}</tr></thead><tbody className="divide-y">{classes.map((item) => <tr key={item.id}><td className="font-medium">{item.name}</td><td>{gradeName(item.grade_level_id)}</td><td>{sessionName(item.academic_session_id)}</td><td>{campuses.find((campus) => campus.id === item.campus_id)?.name ?? '—'}</td><td>{sections.filter((section) => section.class_id === item.id).map((section) => <span key={section.id} className="mr-2 inline-block rounded bg-slate-100 px-2 py-1">{section.name}</span>)}</td><td>{classSubjects.filter((mapping) => mapping.class_id === item.id).map((mapping) => subjects.find((subject) => subject.id === mapping.subject_id)?.name).filter(Boolean).join(', ') || '—'}</td><td className="capitalize">{item.status}</td></tr>)}</tbody></table></TableScroll> : <EmptyState icon={<BookOpen className="h-7 w-7" />} title="No classes configured" description="Add grade levels and an academic session before creating classes." />}</Card>
+            {classes.length ? <TableScroll label="Classes and sections"><table className="workspace-table min-w-[800px]"><thead><tr className="border-b text-left text-xs uppercase text-slate-500">{['Class', 'Level', 'Session', 'Campus', 'Sections', 'Subjects', 'Status'].map((item) => <th key={item} scope="col">{item}</th>)}</tr></thead><tbody className="divide-y">{classes.map((item) => <tr key={item.id}><td className="font-medium">{item.name}</td><td>{gradeName(item.grade_level_id)}</td><td>{sessionName(item.academic_session_id)}</td><td>{campuses.find((campus) => campus.id === item.campus_id)?.name ?? '—'}</td><td>{sections.filter((section) => section.class_id === item.id).map((section) => section.status === 'active'
+                  ? <Link key={section.id} to={'/classes/' + section.id + '/map'} aria-label={'Classroom Map for ' + item.name + ' ' + section.name} className="mr-2 inline-block rounded bg-primary-50 px-2 py-1 font-semibold text-primary-700 underline">{section.name}</Link>
+                  : <span key={section.id} className="mr-2 inline-block rounded bg-slate-100 px-2 py-1">{section.name}</span>)}</td><td>{classSubjects.filter((mapping) => mapping.class_id === item.id).map((mapping) => subjects.find((subject) => subject.id === mapping.subject_id)?.name).filter(Boolean).join(', ') || '—'}</td><td className="capitalize">{item.status}</td></tr>)}</tbody></table></TableScroll> : <EmptyState icon={<BookOpen className="h-7 w-7" />} title="No classes configured" description="Add grade levels and an academic session before creating classes." />}</Card>
           <Card><CardHeader title="Subject catalogue" description="Subjects are reusable across classes; duplicate names and codes are rejected." />
             {subjects.length ? <TableScroll label="Subject catalogue"><table className="workspace-table"><thead><tr className="border-b text-left text-xs uppercase text-slate-500">{['Code', 'Subject', 'Level', 'Status'].map((item) => <th key={item} scope="col">{item}</th>)}</tr></thead><tbody className="divide-y">{subjects.map((subject) => <tr key={subject.id}><td className="font-medium">{subject.code}</td><td>{subject.name}</td><td>{subject.academic_level ?? 'All levels'}</td><td>{subject.is_active ? 'Active' : 'Inactive'}</td></tr>)}</tbody></table></TableScroll> : <EmptyState title="No subjects yet" description="Add subjects to the catalogue, then assign them to classes." />}</Card>
         </>

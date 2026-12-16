@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "npm run build && node dist/db/migrate.js",
     "db:studio": "drizzle-kit studio",
-    "test": "npm run build && node --test test/backend.test.mjs"
+    "test": "npm run build && node --test test/backend.test.mjs",
+    "db:seed-demo": "npm run build && node dist/db/seed-demo.js",
+    "db:grant-platform": "npm run build && node dist/db/grant-platform.js"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

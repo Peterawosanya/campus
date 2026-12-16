@@ -7,7 +7,7 @@ import { EmptyState, LoadingSpinner } from '@/components/ui/EmptyState';
 import { Input, Select } from '@/components/ui/Input';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/Toast';
-import { supabase } from '@/lib/supabase';
+import { academicApi } from '@/lib/academic-api';
 
 type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
 type SectionOption = { id: string; name: string; class_id: string; academic_session_id: string; class_name: string; campus_id: string | null };
@@ -59,24 +59,24 @@ export function AttendancePage() {
     if (!activeSchool) return;
     setLoading(true);
     const [sectionResult, termResult, sessionResult] = await Promise.all([
-      supabase.from('class_sections').select('id,name,class_id,academic_session_id').eq('school_id', activeSchool.id).eq('status', 'active').order('name'),
-      supabase.from('academic_terms').select('id,name,academic_session_id,starts_on,ends_on').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
-      supabase.from('academic_sessions').select('id,name').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
+      academicApi.from('class_sections').select('id,name,class_id,academic_session_id').eq('school_id', activeSchool.id).eq('status', 'active').order('name'),
+      academicApi.from('academic_terms').select('id,name,academic_session_id,starts_on,ends_on').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
+      academicApi.from('academic_sessions').select('id,name').eq('school_id', activeSchool.id).order('starts_on', { ascending: false }),
     ]);
     if (sectionResult.error) toast(sectionResult.error.message, 'error');
     if (termResult.error) toast(termResult.error.message, 'error');
     if (sessionResult.error) toast(sessionResult.error.message, 'error');
     const classIds = [...new Set((sectionResult.data ?? []).map((item) => item.class_id))];
     const classesResult = classIds.length
-      ? await supabase.from('classes').select('id,name,campus_id').eq('school_id', activeSchool.id).in('id', classIds)
+      ? await academicApi.from('classes').select('id,name,campus_id').eq('school_id', activeSchool.id).in('id', classIds)
       : { data: [], error: null };
     if (classesResult.error) toast(classesResult.error.message, 'error');
     const classes = new Map((classesResult.data ?? []).map((item) => [item.id, item]));
     const campusIds = [...new Set((classesResult.data ?? []).map((item) => item.campus_id).filter((id): id is string => Boolean(id)))];
-    const campusResult = campusIds.length ? await supabase.from('campuses').select('id,name').eq('school_id', activeSchool.id).in('id', campusIds) : { data: [], error: null };
+    const campusResult = campusIds.length ? await academicApi.from('campuses').select('id,name').eq('school_id', activeSchool.id).in('id', campusIds) : { data: [], error: null };
     if (campusResult.error) toast(campusResult.error.message, 'error');
     const sectionOptions = (sectionResult.data ?? []).map((item) => ({
-      ...item,
+      id: item.id, name: item.name, class_id: item.class_id, academic_session_id: item.academic_session_id,
       class_name: classes.get(item.class_id)?.name ?? 'Class',
       campus_id: classes.get(item.class_id)?.campus_id ?? null,
     }));
@@ -104,12 +104,12 @@ export function AttendancePage() {
     const section = sections.find((item) => item.id === sectionId);
     if (!section) { setLoading(false); return; }
     const [enrollmentResult, attendanceResult] = await Promise.all([
-      supabase.from('enrollments')
+      academicApi.from('enrollments')
         .select('id,student_id,students!inner(id,student_id,first_name,last_name)')
         .eq('school_id', activeSchool.id).eq('class_section_id', sectionId)
         .eq('academic_session_id', section.academic_session_id).eq('status', 'active'),
       (() => {
-        let query = supabase.from('attendance_records').select('id,student_id,attendance_date,status,remarks')
+        let query = academicApi.from('attendance_records').select('id,student_id,attendance_date,status,remarks')
           .eq('school_id', activeSchool.id).eq('attendance_date', date);
         if (termId) query = query.eq('term_id', termId);
         return query;
@@ -133,7 +133,7 @@ export function AttendancePage() {
       const endDate = new Date(`${date}T00:00:00`);
       const startDate = new Date(endDate);
       startDate.setDate(startDate.getDate() - 6);
-      const trendResult = await supabase.from('attendance_records').select('attendance_date,status')
+      const trendResult = await academicApi.from('attendance_records').select('attendance_date,status')
         .eq('school_id', activeSchool.id).in('enrollment_id', enrollmentIds)
         .gte('attendance_date', localDate(startDate)).lte('attendance_date', date);
       if (trendResult.error) toast(trendResult.error.message, 'error');
@@ -154,11 +154,11 @@ export function AttendancePage() {
     if (!activeSchool || !isFamily || !user) return;
     setLoading(true);
     const [attendanceResult, notificationResult] = await Promise.all([
-      supabase.from('attendance_records')
+      academicApi.from('attendance_records')
       .select('id,student_id,attendance_date,status,remarks,students!inner(id,student_id,first_name,last_name)')
       .eq('school_id', activeSchool.id)
       .order('attendance_date', { ascending: false }).limit(200),
-      supabase.from('academic_notifications').select('id,message,notification_type,created_at,read_at,student_id')
+      academicApi.from('academic_notifications').select('id,message,notification_type,created_at,read_at,student_id')
         .eq('school_id', activeSchool.id).order('created_at', { ascending: false }).limit(50),
     ]);
     if (attendanceResult.error) toast(attendanceResult.error.message, 'error');
@@ -169,7 +169,7 @@ export function AttendancePage() {
   }, [activeSchool, isFamily, toast, user]);
 
   const markNotificationRead = async (id: string) => {
-    const { error } = await supabase.rpc('mark_academic_notification_read', { p_notification_id: id });
+    const { error } = await academicApi.rpc('mark_academic_notification_read', { p_notification_id: id });
     if (error) { toast(error.message, 'error'); return; }
     setNotifications((current) => current.map((item) => item.id === id ? { ...item, read_at: new Date().toISOString() } : item));
   };
@@ -221,7 +221,7 @@ export function AttendancePage() {
       return;
     }
     setSaving(true);
-    const { data, error } = await supabase.rpc('save_attendance', {
+    const { data, error } = await academicApi.rpc('save_attendance', {
       p_school_id: activeSchool.id,
       p_class_section_id: sectionId,
       p_term_id: termId || null,
@@ -238,8 +238,8 @@ export function AttendancePage() {
   const loadStaffRegister = async () => {
     if (!activeSchool || !canManage) return;
     const [staffResult, recordResult] = await Promise.all([
-      supabase.from('staff_profiles').select('id,full_name').eq('school_id', activeSchool.id).eq('status', 'active').order('full_name'),
-      supabase.from('staff_attendance').select('staff_profile_id,status,remarks').eq('school_id', activeSchool.id).eq('attendance_date', staffDate),
+      academicApi.from('staff_profiles').select('id,full_name').eq('school_id', activeSchool.id).eq('status', 'active').order('full_name'),
+      academicApi.from('staff_attendance').select('staff_profile_id,status,remarks').eq('school_id', activeSchool.id).eq('attendance_date', staffDate),
     ]);
     if (staffResult.error) toast(staffResult.error.message, 'error');
     if (recordResult.error) toast(recordResult.error.message, 'error');
@@ -255,7 +255,7 @@ export function AttendancePage() {
     if (!activeSchool || !staffRows.length) return;
     if (staffRows.some((person) => !person.status)) { toast('Mark every staff member before saving.', 'error'); return; }
     setSaving(true);
-    const { data, error } = await supabase.rpc('save_staff_attendance', {
+    const { data, error } = await academicApi.rpc('save_staff_attendance', {
       p_school_id: activeSchool.id,
       p_date: staffDate,
       p_records: staffRows.map(({ id, status, remarks }) => ({ staff_profile_id: id, status, remarks: remarks || null })),
